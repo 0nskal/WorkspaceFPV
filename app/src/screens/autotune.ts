@@ -12,7 +12,7 @@ import { chirpSetupCli } from '../analysis/chirp';
 import { RunError, runAutotune } from '../analysis/run';
 import type { Source } from '../analysis/run-core';
 import { publishSuggestion } from '../bf/autotune-link';
-import { MSPB } from '../bf/blackbox';
+import { decodeFlashRead, decodeFlashSummary, encodeFlashRead, logFileName, MSPB } from '../bf/blackbox';
 import { C } from '../bf/codes';
 import { decodeStatusEx } from '../bf/decode';
 import { activeIdsFromFlags, decodeModeRanges, emptyRange, encodeSetModeRange, MODE_SLOTS, type ModeRange } from '../bf/modes';
@@ -31,6 +31,8 @@ import { allFixes, chirpRestoreCommands, CHIRP_RESTORE_KEYS, prepareChecks, type
 import {
   STEPS,
   addBackup,
+  applyAndRestore,
+  withoutChirpKeys,
   backupName,
   blockFor,
   canJump,
@@ -51,14 +53,16 @@ import {
   type WizardState,
 } from '../wizard/state';
 import { applyUnits, basicPlan, roundMetrics, selectedCommands, verdicts } from '../wizard/verdict';
+import { isChirpLog } from '../wizard/chirp-result';
 import type { AppContext, ScreenMount } from '../context';
 import type { AutotuneResult } from '../analysis/autotune';
 import { drawHeatmap } from './autotune-charts';
-import { basicApplyBlock, basicResult } from './autotune-basic';
-import { adviceText, currentSpectrogram, expertApplyBlock, expertWorkspace } from './autotune-expert';
-import { chirpPrepareView, emptyBind, flightExtra, methodView, restoreBanner, updateChirpLive, type BindUi } from './autotune-chirp';
-import { backupView, checkRow, eraseHtml, flightView, importView, partsView, prepareView, shell, type ExpertTab, type Round, type Run, type UiState, type ViewModel } from './autotune-flow';
+import { adviceText, currentSpectrogram, expertApplyBlock } from './autotune-expert';
+import { emptyBind, updateChirpLive, type BindUi } from './autotune-chirp';
+import { flightView, importView, prepareView, shell, startView, type ExpertTab, type Round, type Run, type UiState, type ViewModel } from './autotune-flow';
+import { resultBlock, resultView } from './autotune-result';
 import './autotune.css';
+import './autotune-ux.css';
 
 /** Survives tab and mode switches (not persisted: logs and rounds are big and belong to this session). */
 const mem: {
@@ -81,7 +85,7 @@ const mem: {
   busy: null,
   error: null,
   coach: { elapsed: 0, running: false, skipFlips: false, startedAt: 0, base: 0 },
-  ui: { tab: 'overview', stepMode: 'all', stepAxis: 'roll', chirpAxis: 'roll', signal: 'gyro', form: 'sliders', selected: new Set(), hot: false, details: false, session: null },
+  ui: { tab: 'overview', stepMode: 'all', stepAxis: 'roll', chirpAxis: 'roll', signal: 'gyro', form: 'sliders', selected: new Set(), hot: false, open: {}, session: null },
   bind: emptyBind(),
   rc: [],
   chirpActive: false,
@@ -197,29 +201,37 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       mismatch: mem.run && !mem.run.sample ? pidMismatch(mem.run.res.settings?.pid, f.pid) : [],
       method: m,
       chirp: { boxId, ranges, mine: chirpRanges(ranges, boxId), bind: mem.bind, rc: mem.rc, active: mem.chirpActive, restoreCmds: m === 'chirp' ? chirpRestoreCommands(st.undo) : [], restored: mem.restored },
-      banner: '',
-      flightExtra: '',
+      chirpLog: !!mem.run && isChirpLog(mem.run.res),
     };
-    vm.banner = st.step === 'import' || st.step === 'propose' ? restoreBanner(vm) : '';
-    vm.flightExtra = m === 'chirp' ? flightExtra(vm) : '';
     return vm;
+  }
+
+  /** The safety copy is made by the app, once per connection, when the Prepare step opens. */
+  let autoBackupTried = false;
+  let wasConnected = false;
+  function maybeAutoBackup(f: FcFacts): void {
+    if (f.connected !== wasConnected) {
+      wasConnected = f.connected;
+      autoBackupTried = false;
+    }
+    if (autoBackupTried || backupBusy || st.backup || !st.started || st.step !== 'prepare' || !f.connected || f.armed) return;
+    autoBackupTried = true;
+    void createBackup(true);
   }
 
   function render(): void {
     if (disposed) return;
     const vm = model();
     let html: string;
-    if (st.step === 'propose' && vm.expert) html = shell(vm, expertWorkspace(vm), { bare: true, footer: false });
+    if (!st.started) html = shell(vm, startView(vm));
     else {
       const views: Record<StepId, () => string> = {
-        parts: () => methodView(vm) + partsView(vm),
-        backup: () => backupView(vm),
-        prepare: () => (vm.method === 'chirp' ? chirpPrepareView(vm, { checkRow, erase: eraseHtml(vm) }) : prepareView(vm)),
+        prepare: () => prepareView(vm),
         flight: () => flightView(vm),
         import: () => importView(vm),
-        propose: () => basicResult(vm),
+        propose: () => resultView(vm),
       };
-      html = shell(vm, views[st.step]());
+      html = shell(vm, views[st.step](), { bare: st.step === 'propose' && !!vm.run && !vm.chirpLog });
     }
     const scroll = root.scrollTop;
     const focusId = (document.activeElement as HTMLElement | null)?.id;
@@ -232,6 +244,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       const s = currentSpectrogram(vm, mem.run.res);
       if (s) drawHeatmap(cv, s, { thrLabel: t('atFlow.expert.noise.thrAxis') });
     }
+    maybeAutoBackup(vm.facts);
   }
   live = render;
 
@@ -307,19 +320,23 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   }
 
   /* ---------- analysis ---------- */
-  async function analyse(src: Source, label: string, newRound: boolean, jump = newRound): Promise<void> {
+  async function analyse(src: Source, label: string, newRound: boolean, jump = newRound && !(st.started && st.step === 'import')): Promise<void> {
     mem.busy = { frac: 0, label };
     mem.error = null;
     live?.();
     let last = 0;
     try {
-      const res = await runAutotune(src, engineOpts(), (frac) => {
+      const onProgress = (frac: number) => {
         if (frac - last < 0.03 || !mem.busy) return;
         last = frac;
         mem.busy = { frac, label };
         const i = document.querySelector<HTMLElement>('.pw .at-bar i');
         if (i) i.style.width = `${Math.round(frac * 100)}%`;
-      });
+      };
+      let res = await runAutotune(src, engineOpts(), onProgress);
+      // a file with normal flights and a CHIRP flight: the chirp one is the one this test is about
+      const cs = res.chirpSession;
+      if (newRound && st.method === 'chirp' && cs !== null && res.session !== cs && res.sessions[cs]?.usable) res = await runAutotune(src, { ...engineOpts(), session: cs }, onProgress);
       const sample = src.kind === 'demo';
       const name = src.kind === 'file' ? src.file.name : t('at.sampleName');
       mem.run = { res, sample, name };
@@ -328,11 +345,12 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         mem.rounds = [...mem.rounds, { n: mem.rounds.length + 1, at: Date.now(), name, metrics: roundMetrics(res), curve: res.steps[0]?.detected.curve ?? res.steps[0]?.wiener.curve ?? null, applied: [] }];
         mem.ui.form = res.pids.preferred;
         mem.ui.session = null;
+        if (isChirpLog(res)) mem.ui.tab = 'chirp';
       }
       // default ticks: what the engine is confident about
       mem.ui.selected = new Set(applyUnits(res, mem.ui.form).filter((u) => u.on).map((u) => u.id));
       if (jump) {
-        st = { ...st, step: 'propose', reached: 'propose' };
+        st = { ...st, started: true, step: 'propose', reached: 'propose' };
         save();
       }
     } catch (e) {
@@ -344,13 +362,68 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     publish(mem.run?.res ?? null, readFacts(ctx));
     live?.();
   }
+
+  /** Reads the log out of the drone's flash (MSP_DATAFLASH_READ, read only) and analyses it; shows progress meanwhile. */
+  async function readFcLog(): Promise<void> {
+    const f = readFacts(ctx);
+    if (!f.connected || f.armed || mem.busy) return;
+    const label = t('atUx.load.reading');
+    mem.error = null;
+    mem.busy = { frac: 0, label };
+    live?.();
+    try {
+      const sum = decodeFlashSummary(await ctx.bf.send(MSPB.DATAFLASH_SUMMARY, new Uint8Array(0), 3000));
+      if (!sum.supported || !sum.usedSize) throw new Error(t(sum.supported ? 'atUx.load.empty' : 'atUx.load.noFlash'));
+      const parts: Uint8Array[] = [];
+      let addr = 0;
+      let lastPaint = 0;
+      while (addr < sum.usedSize) {
+        if (disposed) return;
+        let got: Uint8Array | null = null;
+        for (let attempt = 0; attempt < 3 && !got; attempt++) {
+          try {
+            const ch = decodeFlashRead(await ctx.bf.send(MSPB.DATAFLASH_READ, encodeFlashRead(addr, Math.min(4096, sum.usedSize - addr)), 2000), addr);
+            if (ch.ok) got = ch.data;
+            else if (ch.reason === 'compressed') throw new Error('compressed');
+          } catch (e) {
+            if (e instanceof Error && e.message === 'compressed') throw e;
+            await new Promise((r) => setTimeout(r, 60));
+          }
+        }
+        if (!got) throw new Error('read');
+        if (!got.length) break;
+        parts.push(got);
+        addr += got.length;
+        const now = Date.now();
+        if (now - lastPaint > 90) {
+          lastPaint = now;
+          mem.busy = { frac: addr / sum.usedSize, label };
+          const i = root.querySelector<HTMLElement>('.at-bar i');
+          if (i) i.style.width = `${Math.round(mem.busy.frac * 100)}%`;
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+      const data = new Uint8Array(addr);
+      let o = 0;
+      for (const p of parts) {
+        data.set(p, o);
+        o += p.length;
+      }
+      mem.busy = null;
+      await loadFile(new File([data as BlobPart], logFileName(), { type: 'application/octet-stream' }));
+    } catch (e) {
+      mem.busy = null;
+      mem.error = t('atUx.load.failed', { msg: e instanceof Error ? e.message : String(e) });
+      live?.();
+    }
+  }
   const loadFile = (f: File) => analyse({ kind: 'file', file: f }, t('at.analysing', { name: f.name }), true);
-  const loadSample = (jump = true) => analyse({ kind: 'demo' }, t('at.generating'), true, jump);
+  const loadSample = () => analyse({ kind: 'demo' }, t('at.generating'), true);
   /** Same file again with other engine options (session, hot motors). */
   const rerun = () => (mem.src && !mem.busy ? analyse(mem.src, t('atFlow.expert.rerun'), false) : undefined);
 
   /* ---------- actions that touch the FC (each one after a click and a confirmation) ---------- */
-  async function createBackup(): Promise<void> {
+  async function createBackup(auto = false): Promise<void> {
     const f = readFacts(ctx);
     if (!f.connected || f.armed || backupBusy) return;
     backupBusy = true;
@@ -365,9 +438,9 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       backups = addBackup(loadBackups(), { name, at: Date.now(), text });
       const stored = saveBackups(backups);
       if (!stored) backups = loadBackups();
-      downloadText(`${name}.txt`, text);
+      if (!auto) downloadText(`${name}.txt`, text);
       set({ backup: name });
-      backupMsg = { kind: stored ? 'ok' : 'info', text: `${t('atFlow.backup.done', { name })} ${t('atFlow.backup.doneFile', { name })}${stored ? '' : ' ' + t('atFlow.backup.storageFull')}` };
+      backupMsg = { kind: stored ? 'ok' : 'info', text: `${t('atFlow.backup.done', { name })}${stored ? '' : ' ' + t('atFlow.backup.storageFull')}` };
     }
     render();
   }
@@ -387,6 +460,11 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   async function fix(ids: CheckId[] | 'all'): Promise<void> {
     const f = readFacts(ctx);
     if (f.armed) return ctx.toast(t('atFlow.block.armed'), 'error');
+    // the safety copy comes first: nothing is written to the drone before it exists
+    if (!st.backup) {
+      await createBackup(true);
+      if (!st.backup) return;
+    }
     const chirp = methodOf(f) === 'chirp';
     const checks = prepareChecks(f, chirp ? 'chirp' : 'sticks').filter((c) => (ids === 'all' ? true : ids.includes(c.id)));
     const { commands, old } = allFixes(checks, new Set(st.fixed as CheckId[]));
@@ -541,12 +619,30 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     render();
   }
 
-  async function applyBasic(): Promise<void> {
+  /** Result of a chirp flight: the proposed change and the restore of the test settings in one confirmed write. */
+  async function applyRestore(): Promise<void> {
     if (!mem.run) return;
-    const vm = model();
     const plan = basicPlan(mem.run.res);
-    if (basicApplyBlock(vm, plan)) return;
-    await applyCmds(plan.commands, t('atFlow.basic.result.applyTitle'), `${escapeHtml(t('atFlow.basic.result.applyNote'))}<br>${escapeHtml(t('atFlow.firstFlight'))}`);
+    if (resultBlock(model(), plan)) return;
+    const f = readFacts(ctx);
+    const change = plan.kind === 'change' ? plan.commands : [];
+    const { commands, restore } = applyAndRestore(change, st.undo);
+    if (!commands.length) return;
+    const old = oldValues(change, mem.run.res, f);
+    const note = change.length ? `${escapeHtml(t('atUx.res.confirmNote'))}<br>${escapeHtml(t('atFlow.firstFlight'))}` : escapeHtml(t('atUx.res.confirmRestoreOnly'));
+    const ok = await ctx.applyCommands(commands, { title: t(change.length ? 'atUx.res.confirmTitle' : 'atFlow.chirp.restore.title'), note });
+    if (!ok) return;
+    let undo = change.length ? recordUndo(st.undo, change, old) : st.undo;
+    let fixed = st.fixed;
+    if (restore.length) {
+      undo = withoutChirpKeys(undo);
+      fixed = fixed.filter((x) => x !== 'debugChirp' && x !== 'chirpFf' && x !== 'chirpDmax');
+      mem.restored = true;
+    }
+    set({ undo, fixed });
+    const lastRound = mem.rounds[mem.rounds.length - 1];
+    if (lastRound && change.length) lastRound.applied = [...lastRound.applied, ...change];
+    render();
   }
 
   async function applyExpert(): Promise<void> {
@@ -624,9 +720,22 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         }
         return;
       }
-      case 'fold':
-        set({ folded: !st.folded });
+      case 'start':
+      case 'resume':
+        set({ started: true, ...(name === 'start' ? { step: 'prepare' as StepId, reached: 'prepare' as StepId } : {}) });
+        root.scrollTop = 0;
         return render();
+      case 'home':
+        set({ started: false });
+        return render();
+      case 'have-log':
+        set({ started: true, step: 'import', reached: stepIndex(st.reached) > stepIndex('import') ? st.reached : 'import' });
+        root.scrollTop = 0;
+        return render();
+      case 'fc-log':
+        return readFcLog();
+      case 'apply-restore':
+        return applyRestore();
       case 'reset': {
         const ok = await ctx.confirm({ title: t('atFlow.reset'), body: `<p>${escapeHtml(t('atFlow.resetConfirm'))}</p>` });
         if (!ok) return;
@@ -639,7 +748,8 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         publishSuggestion(null);
         mem.bind = emptyBind();
         mem.restored = false;
-        st = { ...initialState(), parts: st.parts.style || st.parts.frameIn ? st.parts : emptyParts(), beep: st.beep, method: st.method, folded: st.folded };
+        autoBackupTried = false;
+        st = { ...initialState(), parts: st.parts.style || st.parts.frameIn ? st.parts : emptyParts(), beep: st.beep, method: st.method };
         save();
         return render();
       }
@@ -722,9 +832,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       case 'pick':
         return root.querySelector<HTMLInputElement>('[data-file]')?.click();
       case 'sample':
-        return loadSample(true);
-      case 'basic-apply':
-        return applyBasic();
+        return loadSample();
       case 'expert-apply':
         return applyExpert();
       case 'copy-basic':
@@ -776,14 +884,19 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
 
   /* ---------- events ---------- */
   root.addEventListener('click', (e) => {
-    const a = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    const target = e.target as HTMLElement;
+    // the "more" menu closes after a choice or a click elsewhere
+    const menu = root.querySelector<HTMLDetailsElement>('details.pw-menu[open]');
+    if (menu && !target.closest('.pw-menu > summary')) menu.open = false;
+    const a = target.closest<HTMLElement>('[data-act]');
     if (a?.dataset.act && !(a as HTMLButtonElement).disabled) void act(a.dataset.act, a.dataset.arg ?? '');
   });
   root.addEventListener(
     'toggle',
     (e) => {
       const d = e.target as HTMLDetailsElement;
-      if (d.matches?.('[data-details]')) mem.ui.details = d.open;
+      const name = d.dataset?.details;
+      if (name) mem.ui.open[name] = d.open;
     },
     true,
   );
@@ -817,7 +930,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       readPart(inp);
       render();
       root.querySelector<HTMLElement>(`#pw-f-${inp.dataset.part}`)?.focus();
-    } else if (inp.dataset.tick === 'battery' || inp.dataset.tick === 'space') {
+    } else if (inp.dataset.tick && inp.dataset.tick in st.ticks) {
       set({ ticks: { ...st.ticks, [inp.dataset.tick]: inp.checked } });
       render();
     } else if (inp.dataset.opt === 'beep') {
@@ -870,7 +983,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   });
   const offBf = ctx.bf.subscribe(refresh);
   const offAi = ctx.ai.subscribe(() => {
-    if (st.step === 'parts' || st.step === 'propose') refresh();
+    if (st.step === 'prepare' || st.step === 'propose') refresh();
   });
   // the heatmap follows the panel width
   let rz: ReturnType<typeof setTimeout> | null = null;
@@ -890,17 +1003,13 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   if (st.step === 'propose' && !mem.run) st = { ...st, step: 'import' };
   if (blockFor(st.step, gate(readFacts(ctx)))) {
     const ok = [...STEPS].reverse().find((s) => stepIndex(s) <= stepIndex(st.step) && !blockFor(s, gate(readFacts(ctx))));
-    st = { ...st, step: ok ?? 'parts' };
+    st = { ...st, step: ok ?? 'prepare' };
   }
-  // Expert lands on the analysis when a log is loaded
-  if (expert() && mem.run && st.step === 'import') st = { ...st, step: 'propose' };
   ensureModes();
   render();
   if (mem.coach.running) startTimer();
   const handed = takePendingLog();
   if (handed) void loadFile(handed);
-  // ?demo=1#autotune loads the sample right away; Expert opens the analysis, Basic keeps its place in the flow
-  else if (!mem.run && !mem.busy && new URLSearchParams(location.search).get('demo') === '1') void loadSample(expert());
 
   return () => {
     disposed = true;

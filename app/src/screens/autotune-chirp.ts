@@ -6,10 +6,8 @@
 import { t } from '../i18n';
 import { stepToUs, type ModeRange } from '../bf/modes';
 import { escapeHtml } from '../ui/dom';
-import { icon } from '../ui/icons';
 import { planChirpBinding, type AuxChange } from '../wizard/chirp';
-import { prepareChecks } from '../wizard/prepare';
-import { btn, chip, h2, k, type ViewModel } from './autotune-flow';
+import { btn, k, type ViewModel } from './autotune-flow';
 
 export interface BindUi {
   phase: 'idle' | 'listening' | 'detected' | 'saving';
@@ -43,28 +41,11 @@ const US_MIN = 900;
 const US_MAX = 2100;
 const pct = (us: number) => ((Math.max(US_MIN, Math.min(US_MAX, us)) - US_MIN) / (US_MAX - US_MIN)) * 100;
 
-/* ---------------- method choice (top of step 1) ---------------- */
-
-export function methodView(vm: ViewModel): string {
-  const avail = vm.facts.hasChirp;
-  const on = vm.method;
-  const opt = (id: 'chirp' | 'sticks', disabled: boolean) => `<button type="button" class="ch-opt${on === id ? ' on' : ''}" data-act="method" data-arg="${id}" aria-pressed="${on === id}"${disabled ? ' disabled' : ''}>
-      <span class="ch-opt-h"><b>${t(k(`atFlow.chirp.method.${id}.title`))}</b>${id === 'chirp' ? (avail === false ? chip('warn', t('atFlow.chirp.method.missing')) : avail ? chip('ok', t('atFlow.chirp.method.found')) : '') : ''}</span>
-      <span class="ch-opt-b">${t(k(`atFlow.chirp.method.${id}.body`))}</span></button>`;
-  const note =
-    avail === false
-      ? `<p class="pw-msg warn">${t('atFlow.chirp.method.noChirp')}</p>`
-      : avail === null && !vm.facts.connected
-        ? `<p class="pw-hint">${t('atFlow.chirp.method.connect')}</p>`
-        : '';
-  return `<div class="ch-method"><h3>${t('atFlow.chirp.method.title')}</h3><div class="ch-opts">${opt('chirp', avail === false)}${opt('sticks', false)}</div>${note}</div>`;
-}
-
 /* ---------------- step 3: preparation ---------------- */
 
 const range = (r: ModeRange) => `${stepToUs(r.start)}–${stepToUs(r.end)} µs`;
 
-function liveChip(vm: ViewModel): string {
+export function liveChip(vm: ViewModel): string {
   return `<span class="ch-live" data-ch-chip data-on="${vm.chirp.active ? 1 : 0}"><i></i><span>${t(vm.chirp.active ? 'atFlow.chirp.switch.on' : 'atFlow.chirp.switch.off')}</span></span>`;
 }
 
@@ -107,54 +88,6 @@ export function switchPanel(vm: ViewModel): string {
       <p class="pw-hint">${t('atFlow.chirp.switch.noneHint')}</p>
       <div class="pw-btns">${btn('bind-start', t('atFlow.chirp.switch.assign'), 'light', { icon: 'sliders', disabled: !canAct || c.boxId === null, big: true })}</div>`;
   return `<div class="pw-panel ch-switch"><div class="pw-cap mono"><span>${t('atFlow.chirp.switch.title')}</span></div>${body}${msg}</div>`;
-}
-
-export interface PrepareParts {
-  checkRow: (vm: ViewModel, c: ReturnType<typeof prepareChecks>[number], canFix: boolean) => string;
-  erase: string;
-}
-
-export function chirpPrepareView(vm: ViewModel, parts: PrepareParts): string {
-  const open = vm.checks.filter((c) => c.status === 'fix' && !vm.st.fixed.includes(c.id));
-  const nFix = open.reduce((n, c) => n + (c.fix?.length ?? 0), 0);
-  const canFix = vm.facts.connected && !vm.facts.armed;
-  const status = !vm.facts.connected ? t('atFlow.chirp.prepare.noFc') : nFix ? t('atFlow.chirp.prepare.needs', { n: open.length }) : t('atFlow.chirp.prepare.ready');
-  const rest = vm.checks.filter((c) => c.status !== 'manual');
-  const manual = vm.checks.filter((c) => c.status === 'manual');
-  return `${h2(t('atFlow.chirp.prepare.title'), t('atFlow.chirp.prepare.lead'))}
-    <div class="pw-big">
-      <div class="pw-big-ico">${icon(nFix ? 'sliders' : 'check', 34)}</div>
-      <div class="pw-big-body"><p class="pw-lead2">${status}</p>
-        <div class="pw-btns">${btn('fix-all', t('atFlow.chirp.prepare.button'), nFix ? 'light' : 'ghost', { icon: 'arrowUp', disabled: !canFix || !nFix, big: !!nFix })}</div>
-        <p class="pw-hint">${t('atFlow.chirp.prepare.restoreNote')}</p>
-        ${parts.erase}</div>
-    </div>
-    <ul class="pw-checks">${rest.map((c) => parts.checkRow(vm, c, canFix)).join('')}</ul>
-    ${switchPanel(vm)}
-    <div class="pw-cap mono ch-cap">${t('atFlow.basic.prepare.checklist')}</div>
-    <ul class="pw-checks">${manual.map((c) => parts.checkRow(vm, c, canFix)).join('')}</ul>`;
-}
-
-/* ---------------- step 4: flight extras ---------------- */
-
-/** Safety reminders and the live CHIRP state above the coach card. */
-export function flightExtra(vm: ViewModel): string {
-  const r = vm.chirp.mine[0];
-  return `<div class="ch-safety" role="note"><b>${icon('alert', 16)}${t('atFlow.chirp.flight.safetyTitle')}</b>
-      <ul>${['a', 'b', 'c', 'd'].map((x) => `<li>${t(k(`atFlow.chirp.flight.safety.${x}`))}</li>`).join('')}</ul></div>
-    ${r ? `<div class="ch-flightlive"><span>${t('atFlow.chirp.flight.watch', { aux: r.aux + 1 })}</span>${liveChip(vm)}</div>` : ''}`;
-}
-
-/* ---------------- result: put the test settings back ---------------- */
-
-/** Banner above the result (and the log step): the test settings (FF 0, D-Max off, debug CHIRP) go back to what they were. */
-export function restoreBanner(vm: ViewModel): string {
-  if (vm.method !== 'chirp') return '';
-  if (vm.chirp.restoreCmds.length)
-    return `<div class="pw-banner warn ch-restore" role="note">${icon('alert', 16)}<span><b>${t('atFlow.chirp.restore.title')}</b> ${t('atFlow.chirp.restore.body')}</span>
-      <span class="pw-banner-btns">${btn('chirp-restore', t('atFlow.chirp.restore.button'), 'light', { disabled: !vm.facts.connected || vm.facts.armed })}</span></div>`;
-  if (vm.chirp.restored) return `<div class="pw-banner ch-restore" role="status">${icon('check', 16)}<span>${t('atFlow.chirp.restore.done')}</span></div>`;
-  return '';
 }
 
 /* ---------------- live update without re-rendering (10 Hz) ---------------- */

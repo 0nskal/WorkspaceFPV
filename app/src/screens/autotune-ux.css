@@ -1,0 +1,194 @@
+/* === autotune, simplified flow === start screen, "more" menu, flight plan, was/will table. Same tokens as autotune.css. */
+.pw-head-r {
+  position: relative;
+}
+.pw-menu {
+  position: relative;
+}
+.pw-menu > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.pw-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.pw-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: 4px;
+  border: 1px solid var(--bar-line);
+  background: var(--panel, #0b1117);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.pw-menu-i {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pw-menu-i:hover,
+.pw-menu-i:focus-visible {
+  background: var(--film);
+}
+
+/* start screen */
+.pw-start {
+  max-width: 760px;
+}
+.pw-status > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pw-status dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: right;
+}
+.pw-start-btns {
+  align-items: center;
+  margin: 14px 0 6px;
+}
+
+/* buttons stay on one line */
+.pw-btns.nowrap {
+  flex-wrap: nowrap;
+}
+.pw .btn {
+  white-space: nowrap;
+}
+
+/* safety checklist and plan */
+.pw-ticks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 20px;
+}
+.pw-ticks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.pw-safety {
+  margin-bottom: 14px;
+}
+.pw-phases {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.pw-phases li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-left: 3px solid var(--bar-line);
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.pw-phases li.on {
+  border-left-color: var(--amber);
+  color: var(--ink);
+  background: var(--film);
+  font-weight: 600;
+}
+.pw-phases li.past {
+  opacity: 0.55;
+}
+.pw-phases li.skip {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+
+/* backup preview, details */
+.pw-pre {
+  max-height: 220px;
+  overflow: auto;
+  margin: 8px 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  white-space: pre;
+}
+.pw-drone,
+.pw-detail {
+  margin-top: 14px;
+}
+
+/* result: was -> will be */
+.pw-was {
+  border-collapse: collapse;
+  min-width: 320px;
+}
+.pw-was th,
+.pw-was td {
+  padding: 5px 14px 5px 0;
+  text-align: left;
+  font-weight: 400;
+}
+.pw-was thead th {
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.pw-was tbody th {
+  color: var(--ink);
+}
+.pw-was td svg {
+  color: var(--sub);
+  vertical-align: middle;
+}
+
+/* the expert action bar sticks only where there is room, and never over the content below it */
+.ax-apply {
+  position: static;
+  margin: 14px 0 0;
+}
+@media (min-width: 1100px) and (min-height: 760px) {
+  .ax-apply {
+    position: sticky;
+    bottom: 0;
+    margin: 14px -24px -28px;
+  }
+}
+
+/* narrow window: nothing scrolls sideways */
+@media (max-width: 1000px) {
+  .pw-head {
+    flex-wrap: wrap;
+  }
+  .pw-btns.nowrap {
+    flex-wrap: wrap;
+  }
+  .pw-menu-list {
+    min-width: 200px;
+  }
+}
+.pw {
+  overflow-x: hidden;
+}
+.pw-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}

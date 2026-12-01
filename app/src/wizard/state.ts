@@ -4,21 +4,24 @@
  * Flow state and backups live in localStorage (like the settings and the last diff backup), rounds in memory.
  */
 import { emptyParts, type Parts, type Pid3 } from './parts';
-import type { Method } from './prepare';
+import { CHIRP_RESTORE_KEYS, type Method } from './prepare';
 
-export const STEPS = ['parts', 'backup', 'prepare', 'flight', 'import', 'propose'] as const;
+/** The four steps of the flow: get ready (drone details, safety copy, test settings, switch), fly, load the log, result. */
+export const STEPS = ['prepare', 'flight', 'import', 'propose'] as const;
 export type StepId = (typeof STEPS)[number];
 
 export interface WizardState {
   v: 1;
+  /** False = the start screen is showing (nothing begun yet, or the user went back to it). */
+  started: boolean;
   step: StepId;
   /** Furthest step reached (the stepper lets the user jump back to any step up to it). */
   reached: StepId;
   parts: Parts;
-  /** Name of the backup made in step 2 (must exist before step 3). */
+  /** Name of the backup made automatically in step 1 (must exist before the flight). */
   backup: string | null;
-  /** Manual checklist items ticked in step 3. */
-  ticks: { battery: boolean; space: boolean };
+  /** Safety checklist items ticked before the flight. */
+  ticks: Ticks;
   /** Checklist items fixed through applyCommands (the FC may confirm them only after the reboot / re-read). */
   fixed: string[];
   /** Values before the wizard changed them (CLI key -> old value), for the restore. The first recorded value wins. */
@@ -30,14 +33,27 @@ export interface WizardState {
   folded: boolean;
 }
 
-export const initialState = (): WizardState => ({ v: 1, step: 'parts', reached: 'parts', parts: emptyParts(), backup: null, ticks: { battery: false, space: false }, fixed: [], undo: {}, beep: false, method: 'chirp', folded: false });
+export interface Ticks {
+  battery: boolean;
+  space: boolean;
+  /** Chirp: the CHIRP switch is off before arming. */
+  switchOff: boolean;
+  /** Chirp: ready to disarm at any moment. */
+  disarm: boolean;
+}
+export const emptyTicks = (): Ticks => ({ battery: false, space: false, switchOff: false, disarm: false });
+
+/** Every item the method needs is ticked (chirp has two more than the stick moves). */
+export const ticksDone = (t: Ticks, method: Method): boolean => t.battery && t.space && (method !== 'chirp' || (t.switchOff && t.disarm));
+
+export const initialState = (): WizardState => ({ v: 1, started: false, step: 'prepare', reached: 'prepare', parts: emptyParts(), backup: null, ticks: emptyTicks(), fixed: [], undo: {}, beep: false, method: 'chirp', folded: false });
 
 export const stepIndex = (s: StepId): number => STEPS.indexOf(s);
 
 export interface GateInput {
   backup: string | null;
   armed: boolean;
-  ticks: { battery: boolean; space: boolean };
+  ticks: Ticks;
   hasLog: boolean;
   /** Chirp method without a switch assigned to CHIRP yet. */
   needSwitch?: boolean;
@@ -46,16 +62,17 @@ export interface GateInput {
 /** Why a step cannot be entered yet (null = it can). */
 export type Block = 'needBackup' | 'armed' | 'needTicks' | 'needLog' | 'needSwitch';
 
+/** Why the flight timer cannot start yet (the safety checklist sits on the flight step, it does not gate the step). */
+export const startBlock = (t: Ticks, method: Method): Block | null => (ticksDone(t, method) ? null : 'needTicks');
+
 /**
- * Gates: "prepare" writes logging settings, so it needs the backup and a disarmed FC; the flight coach needs the
- * manual checklist; the result needs a log. Loading and analysing a log is always allowed (offline, writes nothing):
- * a pilot with a log from yesterday can go straight to it. Applying a result has its own checks in the screen.
+ * Gates: the flight needs the safety copy and (chirp) a switch for CHIRP; the result needs a log. Loading and
+ * analysing a log is always allowed (offline, writes nothing): a pilot with a log from yesterday can go straight to it.
+ * Writes to the FC (test settings, applying a result) have their own checks (disarmed, confirmation) in the screen.
  */
 export function blockFor(step: StepId, g: GateInput): Block | null {
-  if (step === 'prepare' && !g.backup) return 'needBackup';
-  if (step === 'prepare' && g.armed) return 'armed';
+  if (step === 'flight' && !g.backup) return 'needBackup';
   if (step === 'flight' && g.needSwitch) return 'needSwitch';
-  if (step === 'flight' && !(g.ticks.battery && g.ticks.space)) return 'needTicks';
   if (step === 'propose' && !g.hasLog) return 'needLog';
   return null;
 }
@@ -135,6 +152,22 @@ export function pidOld(fc: Pid3 | null | undefined): Record<string, string> {
   return out;
 }
 
+/**
+ * The result step's one-click action: the accepted change followed by putting the test settings (debug mode, FF, D-Max)
+ * back. The restore lines come last on purpose: a slider apply recalculates the PIDs and would otherwise undo them.
+ */
+export function applyAndRestore(changes: string[], undo: Record<string, string>): { commands: string[]; restore: string[] } {
+  const restore = CHIRP_RESTORE_KEYS.filter((k) => undo[k] !== undefined).map((k) => `set ${k} = ${undo[k]}`);
+  return { commands: [...changes.filter((c) => !restore.includes(c)), ...restore], restore };
+}
+
+/** The undo map without the chirp test keys (they are back at their old values). */
+export function withoutChirpKeys(undo: Record<string, string>): Record<string, string> {
+  const next = { ...undo };
+  for (const k of CHIRP_RESTORE_KEYS) delete next[k];
+  return next;
+}
+
 /* ---------------- rounds ---------------- */
 
 /** Change of a metric between two iterations: 'better' | 'worse' | 'same' (overshoot and times: lower is better). */
@@ -160,11 +193,14 @@ export function parseState(raw: string | null): WizardState {
   try {
     const s = JSON.parse(raw) as Partial<WizardState>;
     if (!s || typeof s !== 'object' || s.v !== 1) return base;
-    const step = (STEPS as readonly string[]).includes(s.step as string) ? (s.step as StepId) : base.step;
-    const reached = (STEPS as readonly string[]).includes(s.reached as string) ? (s.reached as StepId) : step;
+    // the first version had six steps: drone details, backup and test settings are one step now
+    const fold = (x: unknown): StepId | null => (x === 'parts' || x === 'backup' ? 'prepare' : (STEPS as readonly string[]).includes(x as string) ? (x as StepId) : null);
+    const step = fold(s.step) ?? base.step;
+    const reached = fold(s.reached) ?? step;
     return {
       ...base,
       ...s,
+      started: typeof s.started === 'boolean' ? s.started : !!s.backup || (s.step !== undefined && (s.step as string) !== 'parts'),
       step,
       reached,
       parts: { ...base.parts, ...(s.parts ?? {}) },

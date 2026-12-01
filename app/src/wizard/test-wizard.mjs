@@ -1,6 +1,8 @@
 // Autotune PID flow logic (state machine, backups/restore, checklist, flight script, parts, header PIDs): npm test
 import assert from 'node:assert/strict';
-import { STEPS, initialState, blockFor, canJump, go, backupName, parseSet, parseState, recordUndo, restoreCommands, pidMismatch, pidOld, addBackup, MAX_BACKUPS, trend } from './state.ts';
+import { STEPS, initialState, blockFor, canJump, go, backupName, parseSet, parseState, recordUndo, restoreCommands, pidMismatch, pidOld, addBackup, MAX_BACKUPS, trend, startBlock, ticksDone, emptyTicks, applyAndRestore, withoutChirpKeys } from './state.ts';
+import { phasesOf, phaseIndexOf } from './flight-script.ts';
+import { axisVerdict, axesCovered, planRows, isChirpLog } from './chirp-result.ts';
 import { prepareChecks, allFixes, bestSampleRate, NEEDED_FIELDS, chirpRestoreCommands } from './prepare.ts';
 import { SCRIPTS, coachAt, startOf, scriptSeconds } from './flight-script.ts';
 import { emptyFacts, emptyParts, mergeDetected, missingParts, ruleProfile, typicalBuild, aiFacts } from './parts.ts';
@@ -14,25 +16,61 @@ function check(name, ok, info = '') {
   if (!ok) fails++;
 }
 
-// 1. Step gating: no step 3 without a backup, nothing while armed, ticks before the flight, a log before the proposal
+// 1. Four steps: the flight needs the safety copy, the result needs a log; the checklist only gates the timer
 {
-  const g = { backup: null, armed: false, ticks: { battery: false, space: false }, hasLog: false };
-  check('steps order', STEPS.join() === 'parts,backup,prepare,flight,import,propose');
-  check('backup step open', blockFor('backup', g) === null);
-  check('prepare needs backup', blockFor('prepare', g) === 'needBackup');
+  const g = { backup: null, armed: false, ticks: emptyTicks(), hasLog: false };
+  check('steps order', STEPS.join() === 'prepare,flight,import,propose');
+  check('starts on the start screen', initialState().started === false && initialState().step === 'prepare');
+  check('prepare is always open', blockFor('prepare', g) === null && blockFor('prepare', { ...g, armed: true }) === null);
+  check('flight needs the backup', blockFor('flight', g) === 'needBackup');
   const g2 = { ...g, backup: 'before-pid-x' };
-  check('prepare open with backup', blockFor('prepare', g2) === null);
-  check('armed blocks prepare', blockFor('prepare', { ...g2, armed: true }) === 'armed');
-  check('flight needs ticks', blockFor('flight', g2) === 'needTicks');
-  const g3 = { ...g2, ticks: { battery: true, space: true } };
-  check('import open', blockFor('import', g3) === null);
-  check('propose needs log', blockFor('propose', g3) === 'needLog' && blockFor('propose', { ...g3, hasLog: true }) === null);
+  check('flight open with backup', blockFor('flight', g2) === null);
+  check('flight needs the chirp switch', blockFor('flight', { ...g2, needSwitch: true }) === 'needSwitch');
+  check('import open', blockFor('import', g2) === null);
+  check('propose needs log', blockFor('propose', g2) === 'needLog' && blockFor('propose', { ...g2, hasLog: true }) === null);
   const s0 = initialState();
-  check('go blocked keeps state', go(s0, 'prepare', g) === s0);
-  const s1 = go(s0, 'backup', g);
-  check('go moves + reached', s1.step === 'backup' && s1.reached === 'backup');
-  const s2 = go(go(s1, 'flight', g3), 'parts', g3);
-  check('going back keeps reached', s2.step === 'parts' && s2.reached === 'flight');
+  check('go blocked keeps state', go(s0, 'flight', g) === s0);
+  const s1 = go(s0, 'flight', g2);
+  check('go moves + reached', s1.step === 'flight' && s1.reached === 'flight');
+  const s2 = go(s1, 'prepare', g2);
+  check('going back keeps reached', s2.step === 'prepare' && s2.reached === 'flight');
+  // checklist: chirp needs four ticks, stick moves two
+  const two = { ...emptyTicks(), battery: true, space: true };
+  check('stick moves: two ticks start the timer', startBlock(two, 'sticks') === null && startBlock(emptyTicks(), 'sticks') === 'needTicks');
+  check('chirp: four ticks start the timer', startBlock(two, 'chirp') === 'needTicks' && startBlock({ ...two, switchOff: true, disarm: true }, 'chirp') === null && ticksDone({ ...two, switchOff: true }, 'chirp') === false);
+}
+
+// 1b. Flight plan strip: a handful of phases instead of 16 cards
+{
+  const ph = phasesOf(SCRIPTS.chirp);
+  check('chirp plan phases', ph.map((p) => p.id).join() === 'takeoff,passes,roll,pitch,yaw,repeat,land', ph.map((p) => p.id).join());
+  check('phase seconds add up', ph.reduce((s, p) => s + p.seconds, 0) === scriptSeconds(SCRIPTS.chirp));
+  check('phase of a step', phaseIndexOf(ph, 0) === 0 && phaseIndexOf(ph, ph[2].from) === 2 && phaseIndexOf(ph, SCRIPTS.chirp.length - 1) === ph.length - 1);
+  check('the optional series is one optional phase', ph.find((p) => p.id === 'repeat').optional === true);
+  const st = phasesOf(SCRIPTS.basic);
+  check('stick plan phases', st.map((p) => p.id).join() === 'hover,roll,pitch,yaw,mix,land', st.map((p) => p.id).join());
+}
+
+// 1c. Result of a chirp flight: verdicts per axis, was -> will be, apply + restore in one write
+{
+  const ax = (o) => ({ axis: 0, rating: 'good', sMaxDb: 3, sMaxHz: 20, crossoverHz: 30, phaseMarginDeg: 58.4, tPeakDb: 0.5, tPeakHz: 10, coherence: 0.95, ...o });
+  check('good axis', axisVerdict('roll', ax({})).level === 'good' && axisVerdict('roll', ax({})).params.pm === 58);
+  check('missing axis', axisVerdict('yaw', null).level === 'missing');
+  check('hump above the crossover = D / delay', axisVerdict('roll', ax({ rating: 'bad', sMaxDb: 9, sMaxHz: 60 })).code === 'sensHigh');
+  check('hump below the crossover = P vs D', axisVerdict('roll', ax({ rating: 'fair', sMaxDb: 7, sMaxHz: 15 })).code === 'sensLow');
+  check('low margin', axisVerdict('pitch', ax({ rating: 'fair', phaseMarginDeg: 40 })).code === 'lowPm');
+  check('noisy measurement is flagged', axisVerdict('roll', ax({ coherence: 0.5 })).noisy === true);
+  const res = { chirp: { axes: [ax({}), null, ax({})] } };
+  const cov = axesCovered(res);
+  check('axes covered', cov.have.join() === 'roll,yaw' && cov.missing.join() === 'pitch');
+  check('chirp log is the main result', isChirpLog({ chirp: {}, chirpSession: 1, session: 1, steps: [] }) && !isChirpLog({ chirp: {}, chirpSession: 1, session: 0, steps: [{ best: {} }] }) && !isChirpLog({ chirp: null, chirpSession: null, session: 0, steps: [] }));
+  const rows = planRows({ pids: { sliders: [{ cli: 'simplified_d_gain', from: 1, to: 1.05 }], axes: [{ axis: 'roll', current: { p: 48, i: 80, d: 40 } }] }, filters: { sliders: [] } }, { commands: ['set simplified_d_gain = 105', 'set p_roll = 45', 'simplified_tuning apply'] });
+  check('was -> will rows', rows.length === 2 && rows[0].kind === 'slider' && rows[0].from === 1 && rows[0].to === 1.05 && rows[1].term === 'P' && rows[1].from === 48 && rows[1].to === 45, JSON.stringify(rows));
+  const undo = { debug_mode: 'NONE', f_roll: '120', d_max_roll: '40', p_roll: '48' };
+  const both = applyAndRestore(['set simplified_d_gain = 105', 'simplified_tuning apply'], undo);
+  check('apply + restore: change first, restore last', both.commands.join('|') === 'set simplified_d_gain = 105|simplified_tuning apply|set debug_mode = NONE|set f_roll = 120|set d_max_roll = 40' && both.restore.length === 3, both.commands.join('|'));
+  check('restore only when nothing changes', applyAndRestore([], undo).commands.length === 3 && applyAndRestore([], {}).commands.length === 0);
+  check('restore keys leave the undo map, PIDs stay', JSON.stringify(withoutChirpKeys(undo)) === '{"p_roll":"48"}');
 }
 
 // 2. Backup name, set parsing, undo and restore
@@ -142,19 +180,24 @@ function check(name, ok, info = '') {
 
 // 7. Offline analysis is never gated; jumping in Basic vs Expert; stored state is parsed defensively
 {
-  const g = { backup: null, armed: true, ticks: { battery: false, space: false }, hasLog: false };
-  check('log step open without backup / FC / ticks', blockFor('import', g) === null);
-  check('flight only needs the checklist', blockFor('flight', { ...g, armed: false, ticks: { battery: true, space: true } }) === null);
+  const g = { backup: null, armed: true, ticks: emptyTicks(), hasLog: false };
+  const gb = { ...g, armed: false, backup: 'x' };
+  check('log step open without backup / FC', blockFor('import', g) === null);
   const s0 = initialState();
-  check('basic: cannot jump ahead', !canJump(s0, 'flight', { ...g, armed: false, ticks: { battery: true, space: true } }, false));
-  check('basic: log step always reachable', canJump(s0, 'import', g, false));
-  check('expert: jump to any unblocked step', canJump(s0, 'flight', { ...g, ticks: { battery: true, space: true } }, true) && !canJump(s0, 'prepare', g, true));
-  check('result needs a log in both modes', !canJump({ ...s0, reached: 'propose' }, 'propose', g, true));
+  check('stepper (non-expert): cannot jump ahead', !canJump(s0, 'flight', gb, false));
+  check('stepper (non-expert): log step always reachable', canJump(s0, 'import', g, false));
+  check('expert: jump to any unblocked step', canJump(s0, 'flight', gb, true) && !canJump(s0, 'flight', g, true));
+  check('result needs a log', !canJump({ ...s0, reached: 'propose' }, 'propose', g, true));
   const old = JSON.stringify({ v: 1, step: 'flight', reached: 'import', parts: { frameIn: 5 }, backup: 'before-pid-x', ticks: { battery: true }, fixed: ['debug'], undo: { debug_mode: 'NONE' }, beep: true });
   const p = parseState(old);
-  check('migrated wizard state keeps fields', p.step === 'flight' && p.reached === 'import' && p.parts.frameIn === 5 && p.parts.propIn === null && p.backup === 'before-pid-x' && p.ticks.battery && !p.ticks.space && p.undo.debug_mode === 'NONE' && p.folded === false);
-  check('broken state resets', parseState('{nope').step === 'parts' && parseState(JSON.stringify({ v: 2 })).step === 'parts');
-  check('unknown step resets', parseState(JSON.stringify({ v: 1, step: 'wat' })).step === 'parts');
+  check('migrated wizard state keeps fields', p.step === 'flight' && p.reached === 'import' && p.parts.frameIn === 5 && p.parts.propIn === null && p.backup === 'before-pid-x' && p.ticks.battery && !p.ticks.space && !p.ticks.switchOff && p.undo.debug_mode === 'NONE' && p.folded === false && p.started === true);
+  // six-step states (parts, backup, prepare, ...) fold into the first step
+  const six = parseState(JSON.stringify({ v: 1, step: 'backup', reached: 'prepare', backup: 'before-pid-x' }));
+  check('six-step state folds into step one', six.step === 'prepare' && six.reached === 'prepare' && six.started === true);
+  check('untouched six-step state shows the start screen', parseState(JSON.stringify({ v: 1, step: 'parts', reached: 'parts' })).started === false);
+  check('started survives a reload', parseState(JSON.stringify({ ...initialState(), started: true, step: 'import', reached: 'import' })).started === true);
+  check('broken state resets', parseState('{nope').step === 'prepare' && parseState(JSON.stringify({ v: 2 })).step === 'prepare');
+  check('unknown step resets', parseState(JSON.stringify({ v: 1, step: 'wat' })).step === 'prepare');
 }
 
 // 8. Chirp path: switch detection, mode range, ARM conflict, checks with old values, script
@@ -232,7 +275,7 @@ function check(name, ok, info = '') {
   check('chirp script: roll, pitch, yaw, twice', axes.join() === 'chirpRoll,chirpPitch,chirpYaw,chirpRoll,chirpPitch,chirpYaw');
   check('chirp script: second round is optional', cs2.filter((s) => s.optional).length === 6 && !cs2.slice(0, 9).some((s) => s.optional) && scriptSeconds(cs2, false) < scriptSeconds(cs2));
   check('chirp script ends untimed', cs2[cs2.length - 1].seconds === 0 && coachAt(cs2, 9999, false).done);
-  const g = { backup: 'x', armed: false, ticks: { battery: true, space: true }, hasLog: false, needSwitch: true };
+  const g = { backup: 'x', armed: false, ticks: emptyTicks(), hasLog: false, needSwitch: true };
   check('flight needs the CHIRP switch', blockFor('flight', g) === 'needSwitch' && blockFor('flight', { ...g, needSwitch: false }) === null);
   check('method defaults to chirp and survives parsing', initialState().method === 'chirp' && parseState(JSON.stringify({ v: 1, method: 'sticks' })).method === 'sticks' && parseState(JSON.stringify({ v: 1, method: 'x' })).method === 'chirp');
 }

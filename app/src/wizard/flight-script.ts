@@ -4,7 +4,24 @@
  * Another step set (for example a chirp script) is added as another entry of SCRIPTS.
  */
 
-export type StepKind = 'hover' | 'roll' | 'pitch' | 'yaw' | 'throttle' | 'flips' | 'propwash' | 'land';
+export type StepKind =
+  | 'hover'
+  | 'roll'
+  | 'pitch'
+  | 'yaw'
+  | 'throttle'
+  | 'flips'
+  | 'propwash'
+  | 'land'
+  // chirp script (Betaflight CHIRP mode): one axis per switch activation, roll -> pitch -> yaw
+  | 'chirpTakeoff'
+  | 'chirpThrottle'
+  | 'chirpHover'
+  | 'chirpRoll'
+  | 'chirpPitch'
+  | 'chirpYaw'
+  | 'chirpOff'
+  | 'chirpLand';
 
 export interface FlightStep {
   id: StepKind;
@@ -13,7 +30,18 @@ export interface FlightStep {
   optional?: boolean;
 }
 
-export type ScriptId = 'basic';
+export type ScriptId = 'basic' | 'chirp';
+
+/** Seconds the pilot keeps the switch on per axis: the default sweep lasts 20 s (chirp.c), plus a margin at the start. */
+export const CHIRP_AXIS_SECONDS = 24;
+const chirpSeries = (optional: boolean): FlightStep[] => [
+  { id: 'chirpRoll', seconds: CHIRP_AXIS_SECONDS, optional },
+  { id: 'chirpOff', seconds: 8, optional },
+  { id: 'chirpPitch', seconds: CHIRP_AXIS_SECONDS, optional },
+  { id: 'chirpOff', seconds: 8, optional },
+  { id: 'chirpYaw', seconds: CHIRP_AXIS_SECONDS, optional },
+  { id: 'chirpOff', seconds: 8, optional },
+];
 
 export const SCRIPTS: Record<ScriptId, FlightStep[]> = {
   basic: [
@@ -25,6 +53,16 @@ export const SCRIPTS: Record<ScriptId, FlightStep[]> = {
     { id: 'flips', seconds: 10, optional: true },
     { id: 'propwash', seconds: 10 },
     { id: 'land', seconds: 0 },
+  ],
+  // pichim: 2-3 throttle passes, then at least one full roll/pitch/yaw sequence (best twice). The firmware moves to the
+  // next axis after every switch-off and starts again at roll after a power cycle, so the order is fixed.
+  chirp: [
+    { id: 'chirpTakeoff', seconds: 15 },
+    { id: 'chirpThrottle', seconds: 15 },
+    { id: 'chirpHover', seconds: 10 },
+    ...chirpSeries(false),
+    ...chirpSeries(true),
+    { id: 'chirpLand', seconds: 0 },
   ],
 };
 

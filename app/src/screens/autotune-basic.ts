@@ -69,6 +69,7 @@ export function basicResult(vm: ViewModel): string {
         <ul class="bz-what">${plan.items.map((it) => `<li>${icon('arrowRight', 14)}<span>${t(k(`atFlow.basic.what.${it.code}`))}</span></li>`).join('')}</ul>
         ${plan.conservative ? `<p class="pw-hint">${t('atFlow.basic.result.conservative')}</p>` : ''}
         ${applied ? `<p class="pw-msg ok">${t('atFlow.basic.result.applied')}</p>` : ''}
+        <p class="pw-msg warn">${t('atFlow.firstFlight')}</p>
         <div class="pw-btns">
           ${btn('basic-apply', t('atFlow.basic.result.apply'), applied ? 'ghost' : 'light', { icon: 'arrowUp', disabled: !!block, big: !applied })}${tip('tips.autotune.bApply')}
           ${btn('restore', t('atFlow.basic.result.undo'), 'ghost', { arg: vm.st.backup ?? '', disabled: !vm.st.backup || !vm.facts.connected || vm.facts.armed })}${tip('tips.autotune.bUndo')}

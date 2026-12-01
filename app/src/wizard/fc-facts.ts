@@ -3,7 +3,9 @@ import type { AppContext } from '../context';
 import { decodeBlackboxConfig, decodeFlashSummary, decodeSdSummary, loggingRateHz } from '../bf/blackbox';
 import { debugModeName } from '../bf/motors';
 import { STEP, rawOf } from '../bf/steps';
-import { decodeFilterConfig } from '../bf/tuning';
+import { decodeBoxIds, decodeBoxNames } from '../bf/modes';
+import { decodeFilterConfig, decodePidAdvanced } from '../bf/tuning';
+import { chirpBoxId, type BoxRef } from './chirp';
 import { boardDisplayName, firmwareName } from '../fc/board';
 import { isDshot, protocolName } from '../fc/state';
 import { emptyFacts, type FcFacts } from './parts';
@@ -67,5 +69,24 @@ export function readFacts(ctx: AppContext): FcFacts {
     f.dtermLpf1Hz = v['dtermLpf1Hz'] ?? null;
   }
   f.elrs = s.hw.elrs?.version ?? null;
+  const boxes = readBoxes(ctx);
+  f.hasChirp = boxes.length ? chirpBoxId(boxes) !== null : null;
+  const adv = rawOf(bf, STEP.pidAdv);
+  if (adv) {
+    const v = decodePidAdvanced(adv, api).values;
+    f.ff = [v['ff0'] ?? 0, v['ff1'] ?? 0, v['ff2'] ?? 0];
+    f.dMax = [v['dMax0'] ?? 0, v['dMax1'] ?? 0, v['dMax2'] ?? 0];
+  }
   return f;
+}
+
+/** Flight modes of the FC (MSP_BOXNAMES + MSP_BOXIDS) as the Modes area stored them; empty until they were read. */
+export function readBoxes(ctx: AppContext): BoxRef[] {
+  const d = ctx.bf.get();
+  const namesRaw = rawOf(d, STEP.boxNames);
+  if (!namesRaw) return [];
+  const names = decodeBoxNames(namesRaw);
+  const idsRaw = rawOf(d, STEP.boxIds);
+  const ids = idsRaw ? decodeBoxIds(idsRaw) : [];
+  return names.map((name, i) => ({ id: ids[i] ?? i, name }));
 }

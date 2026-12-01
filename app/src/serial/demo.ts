@@ -3,9 +3,9 @@ import { DemoBf } from './demo-bf';
 import { C } from '../bf/codes';
 import { sleep } from './port';
 import { DemoRawDevice } from './demo-escelrs';
-import { demoCli, demoMsp } from './demo-motors';
+import { demoCli, demoMsp, demoSetDebug } from './demo-motors';
 import type { CliEntry, CliOptions, CliResult, CloseReason, FcLink, RawIo } from './types';
-import { demoStatusModes, demoTuning } from './demo-tuning';
+import { demoSetPidKey, demoStatusModes, demoTuning } from './demo-tuning';
 import { t as tr } from '../i18n';
 
 /** Symulowany dron (SpeedyBee F405 V4, BF 4.5.1) z danymi z makiet. Odpowiada prawdziwymi ladunkami MSP. */
@@ -96,6 +96,7 @@ export class DemoLink implements FcLink {
     this.busy = true;
     const pending: DemoConfig = { ...this.cfg };
     const entries: CliEntry[] = [];
+    const later: Array<() => void> = []; // settings that live in other demo modules, applied only when the CLI saves
     let transcript = '# ';
     try {
       await sleep(350);
@@ -122,6 +123,12 @@ export class DemoLink implements FcLink {
           } else if (name.toLowerCase() === 'motor_poles' && /^\d+$/.test(v)) {
             pending.poles = Number(v);
             entry.output = `motor_poles set to ${v}`;
+          } else if (name.toLowerCase() === 'debug_mode' && /^[A-Z_0-9]+$/.test(v)) {
+            later.push(() => void demoSetDebug(v));
+            entry.output = `debug_mode set to ${v}`;
+          } else if (/^(f|d_max)_(roll|pitch|yaw)$/i.test(name) && /^\d+$/.test(raw)) {
+            later.push(() => void demoSetPidKey(name, Number(raw)));
+            entry.output = `${name} set to ${raw}`;
           } else {
             entry.output = /^[a-z_0-9]+$/i.test(name) ? `${name} set to ${raw}` : 'Invalid name';
           }
@@ -138,7 +145,10 @@ export class DemoLink implements FcLink {
       }
       const failed = entries.some((e) => e.error);
       const saved = !!options.save && !failed;
-      if (saved) this.cfg = pending;
+      if (saved) {
+        this.cfg = pending;
+        for (const apply of later) apply();
+      }
       await sleep(saved ? 1200 : 700); // "restart FC"
       return { ok: !failed, entries, transcript, saved };
     } finally {

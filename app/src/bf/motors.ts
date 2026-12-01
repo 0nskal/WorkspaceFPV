@@ -288,5 +288,7 @@ export const DEBUG_MODES_45 = [
   'BLACKBOX_OUTPUT', 'GYRO_SAMPLE', 'RX_TIMING', 'D_LPF', 'VTX_TRAMP', 'GHST', 'GHST_MSP', 'SCHEDULER_DETERMINISM', 'TIMING_ACCURACY', 'RX_EXPRESSLRS_SPI',
   'RX_EXPRESSLRS_PHASELOCK', 'RX_STATE_TIME', 'GPS_RESCUE_VELOCITY', 'GPS_RESCUE_HEADING', 'GPS_RESCUE_TRACKING', 'GPS_CONNECTION', 'ATTITUDE', 'VTX_MSP', 'GPS_DOP', 'FAILSAFE',
   'GYRO_CALIBRATION', 'ANGLE_MODE', 'ANGLE_TARGET', 'CURRENT_ANGLE', 'DSHOT_TELEMETRY_COUNTS', 'RPM_LIMIT', 'RC_STATS', 'MAG_CALIB', 'MAG_TASK_RATE', 'EZLANDING',
+  // not in 4.5: CHIRP arrives with 2025.12 (its index there is not known here). Listed last so the demo FC can show it.
+  'CHIRP',
 ] as const;
 export const debugModeName = (idx: number, apiMinor: number): string => (apiMinor === 46 ? DEBUG_MODES_45[idx] : undefined) ?? `#${idx}`;

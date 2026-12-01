@@ -11,7 +11,8 @@ import { icon, type IconName } from '../ui/icons';
 import { intro, tip, type TipKey } from '../ui/tip';
 import { coachAt, scriptSeconds, type FlightStep } from '../wizard/flight-script';
 import { PART_KEYS, prefillFromFc, ruleProfile, STYLES, typicalBuild, type FcFacts, type PartKey } from '../wizard/parts';
-import type { Check } from '../wizard/prepare';
+import type { Check, Method } from '../wizard/prepare';
+import type { ChirpVm } from './autotune-chirp';
 import { blockFor, canJump, STEPS, stepIndex, type GateInput, type NamedBackup, type StepId, type WizardState } from '../wizard/state';
 import type { RoundMetrics } from '../wizard/verdict';
 
@@ -68,6 +69,12 @@ export interface ViewModel {
   aiReady: boolean;
   /** Axes whose PIDs in the log header differ from the FC (empty for the sample flight). */
   mismatch: Array<'roll' | 'pitch' | 'yaw'>;
+  /** Test method in effect: chirp only while the firmware has CHIRP, else stick moves. */
+  method: Method;
+  chirp: ChirpVm;
+  /** Extra HTML under the stepper (chirp: put the test settings back) and above the coach card. */
+  banner: string;
+  flightExtra: string;
 }
 
 export const k = (s: string) => s as Key;
@@ -132,7 +139,7 @@ export function shell(vm: ViewModel, body: string, o: { bare?: boolean; footer?:
       <span class="pw-foot-r">${block ? `<span class="pw-why">${t(k(`atFlow.block.${block}`))}</span>` : ''}<span class="mono dim">${t('atFlow.stepOf', { n: i + 1, total: STEPS.length })}</span>
       ${next ? btn('next', `${t('atFlow.next')} ${icon('arrowRight', 16)}`, 'light', { disabled: !!block }) : ''}</span>
     </footer>`;
-  return `${head}${stepper(vm)}${banner(vm)}${o.bare ? body : `<section class="pw-card" aria-labelledby="pw-h2">${body}</section>`}${foot}<input type="file" accept=".csv,.txt,.bbl,.bfl,.log,text/csv" hidden data-file>`;
+  return `${head}${stepper(vm)}${banner(vm)}${vm.banner}${o.bare ? body : `<section class="pw-card" aria-labelledby="pw-h2">${body}</section>`}${foot}<input type="file" accept=".csv,.txt,.bbl,.bfl,.log,text/csv" hidden data-file>`;
 }
 
 /* ---------------- 1 parts ---------------- */
@@ -256,7 +263,7 @@ export function backupView(vm: ViewModel): string {
 
 /* ---------------- 3 prepare ---------------- */
 
-function checkRow(vm: ViewModel, c: Check, canFix: boolean): string {
+export function checkRow(vm: ViewModel, c: Check, canFix: boolean): string {
   const base = `atFlow.prepare.c.${c.id}`;
   const applied = c.status === 'fix' && vm.st.fixed.includes(c.id);
   const kind = c.status === 'ok' ? 'ok' : c.status === 'block' ? 'hot' : c.status === 'fix' ? (applied ? 'ok' : 'warn') : c.status === 'warn' ? 'warn' : 'info';
@@ -270,15 +277,21 @@ function checkRow(vm: ViewModel, c: Check, canFix: boolean): string {
   return `<li class="pw-check ${kind}"><i class="pw-dot"></i><div><b>${t(k(`${base}.title`))}</b><p>${escapeHtml(t(k(textKey), c.params))}</p>${cmds}</div><div class="pw-check-r">${right}</div></li>`;
 }
 
+/** "Clear old logs" block (offered when the flash holds something). */
+export function eraseHtml(vm: ViewModel): string {
+  const canFix = vm.facts.connected && !vm.facts.armed;
+  const flash = vm.checks.find((c) => c.id === 'flash');
+  const flashFull = flash?.status === 'warn';
+  return vm.facts.flash?.supported && (vm.facts.flash.used ?? 0) > 0
+    ? `<div class="pw-erase"><p>${t(flashFull ? 'atFlow.basic.prepare.eraseLead' : 'atFlow.basic.prepare.eraseOpt', { pct: flash?.params?.['pct'] ?? '?' })}</p>${btn('erase', vm.eraseBusy ? t('atFlow.basic.prepare.erasing') : t('atFlow.basic.prepare.erase'), flashFull ? 'light' : 'ghost', { icon: 'trash', disabled: !canFix || vm.eraseBusy })}</div>`
+    : '';
+}
+
 export function prepareView(vm: ViewModel): string {
   const open = vm.checks.filter((c) => c.status === 'fix' && !vm.st.fixed.includes(c.id));
   const nFix = open.reduce((n, c) => n + (c.fix?.length ?? 0), 0);
   const canFix = vm.facts.connected && !vm.facts.armed;
-  const flash = vm.checks.find((c) => c.id === 'flash');
-  const flashFull = flash?.status === 'warn';
-  const erase = vm.facts.flash?.supported && (vm.facts.flash.used ?? 0) > 0
-    ? `<div class="pw-erase"><p>${t(flashFull ? 'atFlow.basic.prepare.eraseLead' : 'atFlow.basic.prepare.eraseOpt', { pct: flash?.params?.['pct'] ?? '?' })}</p>${btn('erase', vm.eraseBusy ? t('atFlow.basic.prepare.erasing') : t('atFlow.basic.prepare.erase'), flashFull ? 'light' : 'ghost', { icon: 'trash', disabled: !canFix || vm.eraseBusy })}</div>`
-    : '';
+  const erase = eraseHtml(vm);
   if (!vm.expert) {
     const manual = vm.checks.filter((c) => c.status === 'manual');
     const rest = vm.checks.filter((c) => c.status !== 'manual');
@@ -309,9 +322,11 @@ export function flightView(vm: ViewModel): string {
   const style = vm.st.parts.style;
   const total = scriptSeconds(steps, !vm.coach.skipFlips);
   const started = vm.coach.elapsed > 0;
-  const title = vm.expert ? h2(t('atFlow.flight.title'), t('atFlow.flight.lead'), 'tips.autotune.flight') : h2(t('atFlow.basic.flight.title'), t('atFlow.basic.flight.lead'), 'tips.autotune.bFly');
+  const chirp = vm.method === 'chirp';
+  const title = chirp ? h2(t('atFlow.chirp.flight.title'), t('atFlow.chirp.flight.lead')) : vm.expert ? h2(t('atFlow.flight.title'), t('atFlow.flight.lead'), 'tips.autotune.flight') : h2(t('atFlow.basic.flight.title'), t('atFlow.basic.flight.lead'), 'tips.autotune.bFly');
   return `${title}
-    <p class="pw-rules mono">${vm.expert ? t('atFlow.flight.rules') : t('atFlow.basic.flight.single')} · ${t('atFlow.flight.total', { s: total })}</p>
+    ${vm.flightExtra}
+    <p class="pw-rules mono">${chirp ? t('atFlow.chirp.flight.rules') : vm.expert ? t('atFlow.flight.rules') : t('atFlow.basic.flight.single')} · ${t('atFlow.flight.total', { s: total })}</p>
     <div class="pw-coach">
       <div class="pw-move" aria-live="polite">
         <div class="pw-move-n mono">${pos.index + 1} / ${steps.length}${cur.optional ? ` · ${t('atFlow.flight.optional')}` : ''}</div>
@@ -329,9 +344,9 @@ export function flightView(vm: ViewModel): string {
       </div>
       <div class="pw-side">
         <ol class="pw-script">${steps.map((s, i) => `<li class="${i === pos.index ? 'on' : i < pos.index ? 'past' : ''}${s.optional && vm.coach.skipFlips ? ' skip' : ''}"><span class="mono">${s.seconds ? `${s.seconds}s` : '—'}</span>${t(k(`atFlow.flight.steps.${s.id}.title`))}</li>`).join('')}</ol>
-        <label class="pw-toggle"><input type="checkbox" data-opt="skipFlips" ${vm.coach.skipFlips ? 'checked' : ''}>${t('atFlow.flight.skipFlips')}</label>
+        <label class="pw-toggle"><input type="checkbox" data-opt="skipFlips" ${vm.coach.skipFlips ? 'checked' : ''}>${t(chirp ? 'atFlow.chirp.flight.skipSecond' : 'atFlow.flight.skipFlips')}</label>
         <label class="pw-toggle"><input type="checkbox" data-opt="beep" ${vm.st.beep ? 'checked' : ''}>${t('atFlow.flight.beep')}</label>
-        ${style ? `<div class="pw-tips"><div class="pw-cap mono">${t('atFlow.flight.tipsTitle', { style: t(k(`atFlow.parts.style.${style}`)).toUpperCase() })}</div><ul>${['a', 'b', 'c'].map((x) => `<li>${t(k(`atFlow.flight.style.${style}.${x}`))}</li>`).join('')}</ul></div>` : vm.expert ? `<p class="pw-hint">${t('atFlow.flight.noStyle')}</p>` : ''}
+        ${chirp ? "" : style ? `<div class="pw-tips"><div class="pw-cap mono">${t('atFlow.flight.tipsTitle', { style: t(k(`atFlow.parts.style.${style}`)).toUpperCase() })}</div><ul>${['a', 'b', 'c'].map((x) => `<li>${t(k(`atFlow.flight.style.${style}.${x}`))}</li>`).join('')}</ul></div>` : vm.expert ? `<p class="pw-hint">${t('atFlow.flight.noStyle')}</p>` : ''}
       </div>
     </div>`;
 }

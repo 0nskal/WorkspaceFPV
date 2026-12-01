@@ -50,6 +50,12 @@ export interface FcFacts {
   elrs: string | null;
   flash: { supported: boolean; total: number; used: number } | null;
   sdSupported: boolean | null;
+  /** MSP_BOXNAMES lists CHIRP (firmware 2025.12+ built with the CHIRP option); null = the box list was not read. */
+  hasChirp: boolean | null;
+  /** Feedforward weights roll/pitch/yaw of the active PID profile (MSP_PID_ADVANCED), null = not read. */
+  ff: [number, number, number] | null;
+  /** D-Max (upper D) per axis from MSP_PID_ADVANCED; 0 or equal to D means D-Max is off. */
+  dMax: [number, number, number] | null;
 }
 
 export const emptyFacts = (): FcFacts => ({
@@ -82,6 +88,9 @@ export const emptyFacts = (): FcFacts => ({
   elrs: null,
   flash: null,
   sdSupported: null,
+  hasChirp: null,
+  ff: null,
+  dMax: null,
 });
 
 /** The form of step 1. Empty string / null = not filled in yet. */

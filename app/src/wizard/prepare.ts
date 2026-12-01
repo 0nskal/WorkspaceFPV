@@ -5,7 +5,10 @@
  */
 import type { FcFacts } from './parts';
 
-export type CheckId = 'armed' | 'bbDevice' | 'bbRate' | 'debug' | 'fields' | 'rpm' | 'flash' | 'sliders' | 'battery' | 'space';
+export type CheckId = 'armed' | 'bbDevice' | 'bbRate' | 'debug' | 'debugChirp' | 'chirpFf' | 'chirpDmax' | 'fields' | 'rpm' | 'flash' | 'sliders' | 'battery' | 'space';
+
+/** Test method: stick moves (analysed from step responses) or the firmware's CHIRP sweep. */
+export type Method = 'sticks' | 'chirp';
 export type CheckStatus = 'ok' | 'fix' | 'warn' | 'info' | 'block' | 'manual';
 
 export interface Check {
@@ -39,7 +42,14 @@ export function bestSampleRate(pidLoopHz: number): number {
 
 export const sampleRateCli = (idx: number) => `1/${2 ** idx}`;
 
-export function prepareChecks(f: FcFacts): Check[] {
+/** Extra fields the chirp analysis needs on top of the stick path: debug (axis / phase of the sweep) and unfiltered gyro. */
+const CHIRP_FIELDS: Array<[bit: number, cli: string]> = [
+  [9, 'blackbox_disable_debug'],
+  [13, 'blackbox_disable_gyrounfilt'],
+];
+const AXES = ['roll', 'pitch', 'yaw'] as const;
+
+export function prepareChecks(f: FcFacts, method: Method = 'sticks'): Check[] {
   const out: Check[] = [];
   out.push({ id: 'armed', status: f.armed ? 'block' : 'ok' });
 
@@ -57,7 +67,8 @@ export function prepareChecks(f: FcFacts): Check[] {
     else out.push({ id: 'bbRate', status: 'warn', params: { hz: Math.round(hz) } });
   } else out.push({ id: 'bbRate', status: 'info', params: { hz: '?' } });
 
-  if (f.debugName === 'GYRO_SCALED') out.push({ id: 'debug', status: 'ok' });
+  if (method === 'chirp') out.push(chirpDebugCheck(f));
+  else if (f.debugName === 'GYRO_SCALED') out.push({ id: 'debug', status: 'ok' });
   else if (f.connected) {
     const c: Check = { id: 'debug', status: 'fix', fix: ['set debug_mode = GYRO_SCALED'], params: { cur: f.debugName ?? (f.debugIndex !== null ? `#${f.debugIndex}` : '?') } };
     if (f.debugName) c.old = { debug_mode: f.debugName };
@@ -66,7 +77,7 @@ export function prepareChecks(f: FcFacts): Check[] {
 
   if (f.bbDisabledMask === null || f.api < 45) out.push({ id: 'fields', status: 'info' });
   else {
-    const off = NEEDED_FIELDS.filter(([bit]) => ((f.bbDisabledMask! >>> bit) & 1) === 1);
+    const off = (method === 'chirp' ? [...NEEDED_FIELDS, ...CHIRP_FIELDS] : NEEDED_FIELDS).filter(([bit]) => ((f.bbDisabledMask! >>> bit) & 1) === 1);
     if (!off.length) out.push({ id: 'fields', status: 'ok' });
     else
       out.push({
@@ -87,6 +98,7 @@ export function prepareChecks(f: FcFacts): Check[] {
     out.push({ id: 'flash', status: pct > 50 ? 'warn' : 'ok', params: { pct } });
   } else out.push({ id: 'flash', status: 'info', params: { pct: '?' } });
 
+  if (method === 'chirp') out.push(chirpFfCheck(f), chirpDmaxCheck(f));
   out.push({ id: 'sliders', status: 'info' });
   out.push({ id: 'battery', status: 'manual' });
   out.push({ id: 'space', status: 'manual' });
@@ -103,4 +115,54 @@ export function allFixes(checks: Check[], skip: ReadonlySet<CheckId> = new Set()
     Object.assign(old, c.old ?? {});
   }
   return { commands, old };
+}
+
+/**
+ * debug_mode must be CHIRP: it logs the sweep's phase, axis and frequency. Firmware that reports the debug index
+ * without a known name cannot be verified, so the fix stays offered (setting it again is harmless). The old value
+ * falls back to NONE when the name is unknown (a debug mode only adds log columns, it does not change flying).
+ */
+function chirpDebugCheck(f: FcFacts): Check {
+  if (f.debugName === 'CHIRP') return { id: 'debugChirp', status: 'ok' };
+  if (!f.connected) return { id: 'debugChirp', status: 'info', params: { cur: '?' } };
+  const cur = f.debugName ?? (f.debugIndex !== null ? `#${f.debugIndex}` : '?');
+  return { id: 'debugChirp', status: 'fix', fix: ['set debug_mode = CHIRP'], old: { debug_mode: f.debugName ?? 'NONE' }, params: { cur } };
+}
+
+/** Feedforward off for the test: with FF on the setpoint leaks into the measured loop and the result is wrong. */
+function chirpFfCheck(f: FcFacts): Check {
+  const ff = f.ff;
+  if (!ff) return { id: 'chirpFf', status: f.connected ? 'warn' : 'info' };
+  if (ff.every((v) => v === 0)) return { id: 'chirpFf', status: 'ok' };
+  return {
+    id: 'chirpFf',
+    status: 'fix',
+    fix: AXES.map((a) => `set f_${a} = 0`),
+    old: Object.fromEntries(AXES.map((a, i) => [`f_${a}`, String(ff[i])])),
+    params: { cur: ff.join('/') },
+  };
+}
+
+/** D-Max off for the test (upper D = D). Per axis: 0 or equal to D already means off. */
+function chirpDmaxCheck(f: FcFacts): Check {
+  const pid = f.pid;
+  const dMax = f.dMax;
+  if (!dMax || !pid) return { id: 'chirpDmax', status: f.connected ? 'warn' : 'info' };
+  const on = AXES.map((a, i) => ({ a, d: pid[a][2], m: dMax[i]! })).filter((x) => x.m !== 0 && x.m !== x.d);
+  if (!on.length) return { id: 'chirpDmax', status: 'ok' };
+  return {
+    id: 'chirpDmax',
+    status: 'fix',
+    fix: on.map((x) => `set d_max_${x.a} = ${x.d}`),
+    old: Object.fromEntries(on.map((x) => [`d_max_${x.a}`, String(x.m)])),
+    params: { cur: on.map((x) => `${x.m}`).join('/') },
+  };
+}
+
+/** Keys the chirp preparation changes; the restore step puts them back from the recorded old values. */
+export const CHIRP_RESTORE_KEYS = ['debug_mode', 'f_roll', 'f_pitch', 'f_yaw', 'd_max_roll', 'd_max_pitch', 'd_max_yaw'] as const;
+
+/** "set key = old" lines for the chirp keys the wizard changed (undo map of the wizard state); empty = nothing to restore. */
+export function chirpRestoreCommands(undo: Record<string, string>): string[] {
+  return CHIRP_RESTORE_KEYS.filter((k) => undo[k] !== undefined).map((k) => `set ${k} = ${undo[k]}`);
 }

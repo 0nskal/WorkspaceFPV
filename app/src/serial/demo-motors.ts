@@ -4,7 +4,7 @@
  */
 import { synthLog } from '../analysis/synth';
 import { encodeFlashReadResponse, encodeFlashSummary, encodeBlackboxConfigRead, MSPB } from '../bf/blackbox';
-import { encodeMotor3d, decodeMotor3d, encodeMotorTelemetry, featureOn, MOTOR_3D_DEFAULTS, MOTOR_FEATURE, MSPM } from '../bf/motors';
+import { DEBUG_MODES_45, encodeMotor3d, decodeMotor3d, encodeMotorTelemetry, featureOn, MOTOR_3D_DEFAULTS, MOTOR_FEATURE, MSPM } from '../bf/motors';
 import { encodeOsdConfig, encodePos, MSPO, type OsdConfig } from '../bf/osd';
 
 /** The part of the demo FC config that demo.ts owns (and the CLI path of demo.ts edits). */
@@ -210,7 +210,7 @@ export function demoMsp(cmd: number, payload: Uint8Array | undefined, cfg: DemoC
       b[11] = 0;
       v.setUint16(13, 125, true);
       b[18] = st.debug;
-      b[19] = 90;
+      b[19] = DEBUG_MODES_45.length;
       return b;
     }
     case MSPM.SET_ADVANCED_CONFIG:
@@ -394,6 +394,14 @@ function settingLines(cfg: DemoCfgRef): string[] {
   rows.push(['motor_poles', String(cfg.poles), 'Allowed range: 4 - 255']);
   rows.sort((a, b) => a[0].localeCompare(b[0]));
   return rows.map(([n, v, a]) => `${n} = ${n === 'dshot_bidir' ? (cfg.bidir ? 'ON' : 'OFF') : v}${a ? '\n' + a : ''}`);
+}
+
+/** CLI `set debug_mode = NAME` of the demo link; false when the name is unknown. */
+export function demoSetDebug(name: string): boolean {
+  const i = (DEBUG_MODES_45 as readonly string[]).indexOf(name.toUpperCase());
+  if (i < 0) return false;
+  st.debug = i;
+  return true;
 }
 
 /** CLI output for read-only commands, or null when the command is not handled here. */

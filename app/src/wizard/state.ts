@@ -4,6 +4,7 @@
  * Flow state and backups live in localStorage (like the settings and the last diff backup), rounds in memory.
  */
 import { emptyParts, type Parts, type Pid3 } from './parts';
+import type { Method } from './prepare';
 
 export const STEPS = ['parts', 'backup', 'prepare', 'flight', 'import', 'propose'] as const;
 export type StepId = (typeof STEPS)[number];
@@ -23,11 +24,13 @@ export interface WizardState {
   /** Values before the wizard changed them (CLI key -> old value), for the restore. The first recorded value wins. */
   undo: Record<string, string>;
   beep: boolean;
+  /** Test method chosen at the start: the firmware's CHIRP sweep (recommended) or stick moves. */
+  method: Method;
   /** Expert mode: the stepper is folded to one line. */
   folded: boolean;
 }
 
-export const initialState = (): WizardState => ({ v: 1, step: 'parts', reached: 'parts', parts: emptyParts(), backup: null, ticks: { battery: false, space: false }, fixed: [], undo: {}, beep: false, folded: false });
+export const initialState = (): WizardState => ({ v: 1, step: 'parts', reached: 'parts', parts: emptyParts(), backup: null, ticks: { battery: false, space: false }, fixed: [], undo: {}, beep: false, method: 'chirp', folded: false });
 
 export const stepIndex = (s: StepId): number => STEPS.indexOf(s);
 
@@ -36,10 +39,12 @@ export interface GateInput {
   armed: boolean;
   ticks: { battery: boolean; space: boolean };
   hasLog: boolean;
+  /** Chirp method without a switch assigned to CHIRP yet. */
+  needSwitch?: boolean;
 }
 
 /** Why a step cannot be entered yet (null = it can). */
-export type Block = 'needBackup' | 'armed' | 'needTicks' | 'needLog';
+export type Block = 'needBackup' | 'armed' | 'needTicks' | 'needLog' | 'needSwitch';
 
 /**
  * Gates: "prepare" writes logging settings, so it needs the backup and a disarmed FC; the flight coach needs the
@@ -49,6 +54,7 @@ export type Block = 'needBackup' | 'armed' | 'needTicks' | 'needLog';
 export function blockFor(step: StepId, g: GateInput): Block | null {
   if (step === 'prepare' && !g.backup) return 'needBackup';
   if (step === 'prepare' && g.armed) return 'armed';
+  if (step === 'flight' && g.needSwitch) return 'needSwitch';
   if (step === 'flight' && !(g.ticks.battery && g.ticks.space)) return 'needTicks';
   if (step === 'propose' && !g.hasLog) return 'needLog';
   return null;
@@ -165,6 +171,7 @@ export function parseState(raw: string | null): WizardState {
       ticks: { ...base.ticks, ...(s.ticks ?? {}) },
       fixed: Array.isArray(s.fixed) ? s.fixed.filter((x) => typeof x === 'string') : [],
       undo: s.undo && typeof s.undo === 'object' ? s.undo : {},
+      method: s.method === 'sticks' ? 'sticks' : 'chirp',
       folded: !!s.folded,
     };
   } catch {

@@ -1,10 +1,12 @@
 // Autotune PID flow logic (state machine, backups/restore, checklist, flight script, parts, header PIDs): npm test
 import assert from 'node:assert/strict';
 import { STEPS, initialState, blockFor, canJump, go, backupName, parseSet, parseState, recordUndo, restoreCommands, pidMismatch, pidOld, addBackup, MAX_BACKUPS, trend } from './state.ts';
-import { prepareChecks, allFixes, bestSampleRate, NEEDED_FIELDS } from './prepare.ts';
+import { prepareChecks, allFixes, bestSampleRate, NEEDED_FIELDS, chirpRestoreCommands } from './prepare.ts';
 import { SCRIPTS, coachAt, startOf, scriptSeconds } from './flight-script.ts';
 import { emptyFacts, emptyParts, mergeDetected, missingParts, ruleProfile, typicalBuild, aiFacts } from './parts.ts';
 import { headerPid, motorRange, parseHeader } from '../bf/bbl.ts';
+import { chirpBoxId, chirpRanges, detectAuxChange, planChirpBinding, rangeAround } from './chirp.ts';
+import { emptyRange, encodeSetModeRange, rangeContains } from '../bf/modes.ts';
 
 let fails = 0;
 function check(name, ok, info = '') {
@@ -153,6 +155,86 @@ function check(name, ok, info = '') {
   check('migrated wizard state keeps fields', p.step === 'flight' && p.reached === 'import' && p.parts.frameIn === 5 && p.parts.propIn === null && p.backup === 'before-pid-x' && p.ticks.battery && !p.ticks.space && p.undo.debug_mode === 'NONE' && p.folded === false);
   check('broken state resets', parseState('{nope').step === 'parts' && parseState(JSON.stringify({ v: 2 })).step === 'parts');
   check('unknown step resets', parseState(JSON.stringify({ v: 1, step: 'wat' })).step === 'parts');
+}
+
+// 8. Chirp path: switch detection, mode range, ARM conflict, checks with old values, script
+{
+  const base = new Array(16).fill(1500);
+  base[4] = 1000; // AUX1 (arm)
+  const now = base.slice();
+  check('no move = no switch', detectAuxChange(base, now) === null);
+  now[5] = 1650; // small move (< 300 us)
+  check('small move ignored', detectAuxChange(base, now) === null);
+  now[7] = 2000; // AUX4 flipped
+  const ch = detectAuxChange(base, now);
+  check('detects the moved AUX channel', ch && ch.aux === 3 && ch.fromUs === 1500 && ch.toUs === 2000, JSON.stringify(ch));
+  now[9] = 2100; // AUX6 moved more: it wins
+  check('largest move wins', detectAuxChange(base, now).aux === 5);
+  check('sticks are not switches', detectAuxChange([1500, 1500, 1500, 1500], [2000, 1000, 1000, 2000]) === null);
+
+  const r = rangeAround(2000);
+  check('range around 2000 us', r.start === 40 && r.end === 48 && rangeContains(r, 2000), JSON.stringify(r));
+  const mid = rangeAround(1500);
+  check('range around 1500 us', rangeContains(mid, 1500) && !rangeContains(mid, 1000) && !rangeContains(mid, 2000));
+  const low = rangeAround(1000);
+  check('range around 1000 us', low.start === 0 && rangeContains(low, 1000));
+
+  const R = (slot, id, aux, start, end) => ({ slot, id, aux, start, end, logic: 0, linkedTo: 0 });
+  const empty = Array.from({ length: 20 }, (_, i) => emptyRange(i));
+  const withArm = empty.map((x) => (x.slot === 0 ? R(0, 0, 0, 40, 48) : x));
+  const boxes = [{ id: 0, name: 'ARM' }, { id: 62, name: 'CHIRP' }];
+  check('chirp box found', chirpBoxId(boxes) === 62 && chirpBoxId([{ id: 0, name: 'ARM' }]) === null);
+  const ok = planChirpBinding(withArm, 62, { aux: 3, fromUs: 1000, toUs: 2000 }, false);
+  check('plan: free slot, range around the position', ok.ok && ok.plan.range.slot === 1 && ok.plan.range.id === 62 && ok.plan.range.aux === 3 && rangeContains(ok.plan.range, 2000) && ok.plan.replaced === null);
+  const payload = ok.ok ? encodeSetModeRange(ok.plan.range) : null;
+  check('MSP_SET_MODE_RANGE payload', payload && payload.length === 7 && payload[0] === 1 && payload[1] === 62 && payload[2] === 3);
+  check('plan refuses the ARM channel', planChirpBinding(withArm, 62, { aux: 0, fromUs: 1000, toUs: 2000 }, false).reason === 'armConflict');
+  check('plan refuses while armed', planChirpBinding(withArm, 62, { aux: 3, fromUs: 1000, toUs: 2000 }, true).reason === 'armed');
+  check('plan refuses without CHIRP', planChirpBinding(withArm, null, { aux: 3, fromUs: 1000, toUs: 2000 }, false).reason === 'noChirp');
+  const full = empty.map((x) => R(x.slot, 1, 5, 10, 20));
+  check('plan refuses when all slots are taken', planChirpBinding(full, 62, { aux: 3, fromUs: 1000, toUs: 2000 }, false).reason === 'noSlot');
+  const again = empty.map((x) => (x.slot === 4 ? R(4, 62, 1, 40, 48) : x.slot === 7 ? R(7, 62, 2, 40, 48) : x));
+  const re = planChirpBinding(again, 62, { aux: 3, fromUs: 1000, toUs: 2000 }, false);
+  check('plan replaces the old CHIRP assignment', re.ok && re.plan.range.slot === 4 && re.plan.replaced.aux === 1 && re.plan.writes.length === 2 && re.plan.writes[1].slot === 7 && re.plan.writes[1].start === re.plan.writes[1].end);
+  check('chirpRanges', chirpRanges(again, 62).length === 2 && chirpRanges(again, null).length === 0);
+
+  // checks: debug CHIRP, FF and D-Max with the old values recorded for the restore
+  const f = {
+    ...emptyFacts(),
+    connected: true,
+    api: 47,
+    pid: { roll: [48, 82, 38], pitch: [52, 88, 42], yaw: [45, 90, 3] },
+    ff: [120, 125, 120],
+    dMax: [40, 46, 0],
+    debugName: 'NONE',
+    debugIndex: 0,
+  };
+  const cs = prepareChecks(f, 'chirp');
+  const by = (id) => cs.find((c) => c.id === id);
+  check('chirp: debug fix keeps the old value', by('debugChirp').status === 'fix' && by('debugChirp').fix[0] === 'set debug_mode = CHIRP' && by('debugChirp').old.debug_mode === 'NONE' && !by('debug'));
+  check('chirp: FF fix', by('chirpFf').status === 'fix' && by('chirpFf').fix.length === 3 && by('chirpFf').old.f_roll === '120');
+  check('chirp: D-Max fix only where it is on', by('chirpDmax').fix.join() === 'set d_max_roll = 38,set d_max_pitch = 42' && by('chirpDmax').old.d_max_pitch === '46');
+  const done = prepareChecks({ ...f, debugName: 'CHIRP', ff: [0, 0, 0], dMax: [38, 42, 0] }, 'chirp');
+  check('chirp: all ok when prepared', ['debugChirp', 'chirpFf', 'chirpDmax'].every((id) => done.find((c) => c.id === id).status === 'ok'));
+  check('sticks path has no chirp checks', !prepareChecks(f).some((c) => c.id.startsWith('chirp')) && prepareChecks(f).some((c) => c.id === 'debug'));
+  const fixes = allFixes(cs);
+  check('fix all collects commands and old values', fixes.commands.includes('set f_pitch = 0') && fixes.old.debug_mode === 'NONE');
+  const undo = recordUndo({}, fixes.commands, fixes.old);
+  const back = chirpRestoreCommands(undo);
+  check('restore puts FF / D-Max / debug back', back.includes('set f_roll = 120') && back.includes('set d_max_pitch = 46') && back.includes('set debug_mode = NONE') && !back.some((c) => c.includes('d_max_yaw')), back.join('; '));
+  check('nothing to restore without changes', chirpRestoreCommands({}).length === 0);
+  const bb = prepareChecks({ ...f, api: 47, bbDisabledMask: (1 << 9) | (1 << 13) }, 'chirp').find((c) => c.id === 'fields');
+  check('chirp needs debug and unfiltered gyro fields', bb.status === 'fix' && bb.fix.includes('set blackbox_disable_debug = OFF') && bb.fix.includes('set blackbox_disable_gyrounfilt = OFF'));
+
+  // script and gates
+  const cs2 = SCRIPTS.chirp;
+  const axes = cs2.filter((s) => ['chirpRoll', 'chirpPitch', 'chirpYaw'].includes(s.id)).map((s) => s.id);
+  check('chirp script: roll, pitch, yaw, twice', axes.join() === 'chirpRoll,chirpPitch,chirpYaw,chirpRoll,chirpPitch,chirpYaw');
+  check('chirp script: second round is optional', cs2.filter((s) => s.optional).length === 6 && !cs2.slice(0, 9).some((s) => s.optional) && scriptSeconds(cs2, false) < scriptSeconds(cs2));
+  check('chirp script ends untimed', cs2[cs2.length - 1].seconds === 0 && coachAt(cs2, 9999, false).done);
+  const g = { backup: 'x', armed: false, ticks: { battery: true, space: true }, hasLog: false, needSwitch: true };
+  check('flight needs the CHIRP switch', blockFor('flight', g) === 'needSwitch' && blockFor('flight', { ...g, needSwitch: false }) === null);
+  check('method defaults to chirp and survives parsing', initialState().method === 'chirp' && parseState(JSON.stringify({ v: 1, method: 'sticks' })).method === 'sticks' && parseState(JSON.stringify({ v: 1, method: 'x' })).method === 'chirp');
 }
 
 assert.equal(fails, 0, `${fails} checks failed`);

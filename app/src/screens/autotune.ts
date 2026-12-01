@@ -13,14 +13,21 @@ import { RunError, runAutotune } from '../analysis/run';
 import type { Source } from '../analysis/run-core';
 import { publishSuggestion } from '../bf/autotune-link';
 import { MSPB } from '../bf/blackbox';
+import { C } from '../bf/codes';
+import { decodeStatusEx } from '../bf/decode';
+import { activeIdsFromFlags, decodeModeRanges, emptyRange, encodeSetModeRange, MODE_SLOTS, type ModeRange } from '../bf/modes';
+import { decodeRc } from '../bf/receiver';
+import { AREA, CMD, rawOf, STEP } from '../bf/steps';
+import { demoPilotFlipSwitch } from '../serial/demo-pilot';
 import { takePendingLog } from '../bf/log-handoff';
 import { fmtNum, t, type Key } from '../i18n';
 import { copyText, downloadText, escapeHtml } from '../ui/dom';
 import { currentMode } from '../ui/mode';
-import { readFacts } from '../wizard/fc-facts';
+import { chirpBoxId, chirpRanges, detectAuxChange, planChirpBinding } from '../wizard/chirp';
+import { readBoxes, readFacts } from '../wizard/fc-facts';
 import { SCRIPTS, coachAt, startOf } from '../wizard/flight-script';
 import { aiFacts, emptyParts, mergeDetected, typicalBuild, type FcFacts, type Parts, type Style } from '../wizard/parts';
-import { allFixes, prepareChecks, type CheckId } from '../wizard/prepare';
+import { allFixes, chirpRestoreCommands, CHIRP_RESTORE_KEYS, prepareChecks, type CheckId, type Method } from '../wizard/prepare';
 import {
   STEPS,
   addBackup,
@@ -49,7 +56,8 @@ import type { AutotuneResult } from '../analysis/autotune';
 import { drawHeatmap } from './autotune-charts';
 import { basicApplyBlock, basicResult } from './autotune-basic';
 import { adviceText, currentSpectrogram, expertApplyBlock, expertWorkspace } from './autotune-expert';
-import { backupView, flightView, importView, partsView, prepareView, shell, type ExpertTab, type Round, type Run, type UiState, type ViewModel } from './autotune-flow';
+import { chirpPrepareView, emptyBind, flightExtra, methodView, restoreBanner, updateChirpLive, type BindUi } from './autotune-chirp';
+import { backupView, checkRow, eraseHtml, flightView, importView, partsView, prepareView, shell, type ExpertTab, type Round, type Run, type UiState, type ViewModel } from './autotune-flow';
 import './autotune.css';
 
 /** Survives tab and mode switches (not persisted: logs and rounds are big and belong to this session). */
@@ -61,6 +69,11 @@ const mem: {
   error: string | null;
   coach: { elapsed: number; running: boolean; skipFlips: boolean; startedAt: number; base: number };
   ui: UiState;
+  /** Chirp: assigning a switch to CHIRP, the last MSP_RC sample and whether the FC reports CHIRP active. */
+  bind: BindUi;
+  rc: number[];
+  chirpActive: boolean;
+  restored: boolean;
 } = {
   run: null,
   src: null,
@@ -69,12 +82,14 @@ const mem: {
   error: null,
   coach: { elapsed: 0, running: false, skipFlips: false, startedAt: 0, base: 0 },
   ui: { tab: 'overview', stepMode: 'all', stepAxis: 'roll', chirpAxis: 'roll', signal: 'gyro', form: 'sliders', selected: new Set(), hot: false, details: false, session: null },
+  bind: emptyBind(),
+  rc: [],
+  chirpActive: false,
+  restored: false,
 };
 /** Render function of the mounted screen (an analysis started before a tab / mode switch ends in the new one). */
 let live: (() => void) | null = null;
 let st: WizardState = loadState();
-
-const SCRIPT = SCRIPTS.basic;
 
 const save = () => saveState(st);
 const set = (patch: Partial<WizardState>) => {
@@ -140,11 +155,28 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     }
     return f;
   }
-  const gate = (f: FcFacts): GateInput => ({ backup: st.backup, armed: f.armed, ticks: st.ticks, hasLog: !!mem.run });
+  /** Chirp only while the firmware lists the CHIRP mode; otherwise (or by choice) the stick moves. */
+  const methodOf = (f: FcFacts): Method => (st.method === 'chirp' && f.hasChirp !== false ? 'chirp' : 'sticks');
+  const script = () => SCRIPTS[methodOf(readFacts(ctx)) === 'chirp' ? 'chirp' : 'basic'];
+
+  /** MODE_RANGES of the FC (20 slots) as the Modes area stored them; empty until they were read. */
+  function modeRanges(): ModeRange[] {
+    const d = ctx.bf.get();
+    const base = rawOf(d, STEP.modeRanges);
+    if (!base) return [];
+    const dec = decodeModeRanges(base, rawOf(d, STEP.modeRangesExtra) ?? undefined);
+    return Array.from({ length: MODE_SLOTS }, (_, i) => dec[i] ?? emptyRange(i));
+  }
+  /** The flight needs a switch for CHIRP: nothing to fly without one (checked only while connected). */
+  const needSwitch = (f: FcFacts) => methodOf(f) === 'chirp' && f.connected && !chirpRanges(modeRanges(), chirpBoxId(readBoxes(ctx))).length;
+  const gate = (f: FcFacts): GateInput => ({ backup: st.backup, armed: f.armed, ticks: st.ticks, hasLog: !!mem.run, needSwitch: needSwitch(f) });
 
   function model(): ViewModel {
     const f = facts();
-    return {
+    const m = methodOf(f);
+    const ranges = modeRanges();
+    const boxId = chirpBoxId(readBoxes(ctx));
+    const vm: ViewModel = {
       expert: expert(),
       st,
       facts: f,
@@ -153,8 +185,8 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       backupBusy,
       backupMsg,
       eraseBusy,
-      checks: prepareChecks(f),
-      script: SCRIPT,
+      checks: prepareChecks(f, m),
+      script: SCRIPTS[m === 'chirp' ? 'chirp' : 'basic'],
       coach: mem.coach,
       run: mem.run,
       busy: mem.busy,
@@ -163,7 +195,14 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       ui: mem.ui,
       aiReady: ctx.ai.ready(),
       mismatch: mem.run && !mem.run.sample ? pidMismatch(mem.run.res.settings?.pid, f.pid) : [],
+      method: m,
+      chirp: { boxId, ranges, mine: chirpRanges(ranges, boxId), bind: mem.bind, rc: mem.rc, active: mem.chirpActive, restoreCmds: m === 'chirp' ? chirpRestoreCommands(st.undo) : [], restored: mem.restored },
+      banner: '',
+      flightExtra: '',
     };
+    vm.banner = st.step === 'import' || st.step === 'propose' ? restoreBanner(vm) : '';
+    vm.flightExtra = m === 'chirp' ? flightExtra(vm) : '';
+    return vm;
   }
 
   function render(): void {
@@ -173,9 +212,9 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     if (st.step === 'propose' && vm.expert) html = shell(vm, expertWorkspace(vm), { bare: true, footer: false });
     else {
       const views: Record<StepId, () => string> = {
-        parts: () => partsView(vm),
+        parts: () => methodView(vm) + partsView(vm),
         backup: () => backupView(vm),
-        prepare: () => prepareView(vm),
+        prepare: () => (vm.method === 'chirp' ? chirpPrepareView(vm, { checkRow, erase: eraseHtml(vm) }) : prepareView(vm)),
         flight: () => flightView(vm),
         import: () => importView(vm),
         propose: () => basicResult(vm),
@@ -228,7 +267,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   function tick(): void {
     const c = mem.coach;
     if (c.running) c.elapsed = c.base + (Date.now() - c.startedAt) / 1000;
-    const pos = coachAt(SCRIPT, c.elapsed, c.skipFlips);
+    const pos = coachAt(script(), c.elapsed, c.skipFlips);
     if (pos.done && c.running) {
       c.running = false;
       c.base = c.elapsed;
@@ -242,7 +281,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       return;
     }
     const count = root.querySelector<HTMLElement>('[data-count]');
-    if (count && SCRIPT[pos.index]!.seconds) count.innerHTML = `${pos.left}<small>${t('atFlow.flight.sec')}</small>`;
+    if (count && script()[pos.index]!.seconds) count.innerHTML = `${pos.left}<small>${t('atFlow.flight.sec')}</small>`;
     const bar = root.querySelector<HTMLElement>('[data-prog]');
     if (bar) bar.style.width = `${Math.round(pos.frac * 100)}%`;
   }
@@ -256,7 +295,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   }
   function coachJump(index: number): void {
     const c = mem.coach;
-    c.elapsed = c.base = startOf(SCRIPT, Math.max(0, Math.min(SCRIPT.length - 1, index)), c.skipFlips);
+    c.elapsed = c.base = startOf(script(), Math.max(0, Math.min(script().length - 1, index)), c.skipFlips);
     c.startedAt = Date.now();
     lastIndex = -1;
     tick();
@@ -348,13 +387,119 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   async function fix(ids: CheckId[] | 'all'): Promise<void> {
     const f = readFacts(ctx);
     if (f.armed) return ctx.toast(t('atFlow.block.armed'), 'error');
-    const checks = prepareChecks(f).filter((c) => (ids === 'all' ? true : ids.includes(c.id)));
+    const chirp = methodOf(f) === 'chirp';
+    const checks = prepareChecks(f, chirp ? 'chirp' : 'sticks').filter((c) => (ids === 'all' ? true : ids.includes(c.id)));
     const { commands, old } = allFixes(checks, new Set(st.fixed as CheckId[]));
     if (!commands.length) return;
-    const ok = await ctx.applyCommands(commands, { title: t('atFlow.prepare.fixTitle'), note: escapeHtml(t('atFlow.prepare.fixNote')) });
+    const ok = await ctx.applyCommands(commands, { title: t(chirp ? 'atFlow.chirp.prepare.fixTitle' : 'atFlow.prepare.fixTitle'), note: escapeHtml(t(chirp ? 'atFlow.chirp.prepare.fixNote' : 'atFlow.prepare.fixNote')) });
     if (ok) set({ fixed: [...new Set([...st.fixed, ...checks.filter((c) => c.status === 'fix').map((c) => c.id)])], undo: recordUndo(st.undo, commands, old) });
     render();
   }
+
+  /* ---------- chirp: assign a switch to CHIRP ---------- */
+  /** Listening for the switch ends after a minute so the screen does not wait forever. */
+  let listenUntil = 0;
+
+  async function bindStart(): Promise<void> {
+    const f = readFacts(ctx);
+    if (!f.connected || f.armed || chirpBoxId(readBoxes(ctx)) === null) return;
+    try {
+      const rc = decodeRc(await ctx.bf.send(C.RC));
+      mem.rc = rc;
+      mem.bind = { phase: 'listening', base: rc, det: null, msg: null };
+      listenUntil = Date.now() + 60_000;
+      if (ctx.link()?.kind === 'demo') demoPilotFlipSwitch(); // the demo's pilot flips a switch for us
+    } catch {
+      mem.bind = { ...emptyBind(), msg: { kind: 'err', text: t('atFlow.chirp.switch.noRc') } };
+    }
+    render();
+  }
+
+  /** Writes the new CHIRP range (and clears older CHIRP ranges) with MSP_SET_MODE_RANGE + EEPROM, after a confirmation. */
+  async function bindSave(): Promise<void> {
+    const f = readFacts(ctx);
+    const det = mem.bind.det;
+    if (!det || !f.connected || mem.bind.phase !== 'detected') return;
+    const res = planChirpBinding(modeRanges(), chirpBoxId(readBoxes(ctx)), det, f.armed);
+    if (!res.ok) {
+      mem.bind = { ...mem.bind, msg: { kind: 'err', text: t(('atFlow.chirp.switch.refuse.' + res.reason) as Key, { aux: det.aux + 1 }) } };
+      return render();
+    }
+    const { range } = res.plan;
+    const us = `${900 + 25 * range.start}-${900 + 25 * range.end}`;
+    const ok = await ctx.confirm({ title: t('atFlow.chirp.switch.confirmTitle'), confirmText: t('atFlow.chirp.switch.save'), body: `<p>${escapeHtml(t('atFlow.chirp.switch.confirmBody', { aux: range.aux + 1, range: us }))}</p>` });
+    if (!ok) return;
+    mem.bind = { ...mem.bind, phase: 'saving', msg: null };
+    render();
+    const writes = res.plan.writes.map((r) => ({ code: CMD.SET_MODE_RANGE, payload: encodeSetModeRange(r), label: `SET_MODE_RANGE ${r.slot}` }));
+    const out = await ctx.bf.saveSettings(writes, { areas: AREA.modes });
+    if (disposed) return;
+    mem.bind = out.ok ? { ...emptyBind(), msg: { kind: 'ok', text: t('atFlow.chirp.switch.saved', { aux: range.aux + 1 }) } } : { ...emptyBind(), msg: { kind: 'err', text: t('bfTuning.common.saveFail', { msg: out.error ?? '' }) } };
+    render();
+  }
+
+  /** Puts debug_mode, FF and D-Max back from the values recorded before the wizard changed them. */
+  async function chirpRestore(): Promise<void> {
+    const f = readFacts(ctx);
+    if (f.armed) return ctx.toast(t('atFlow.block.armed'), 'error');
+    const cmds = chirpRestoreCommands(st.undo);
+    if (!cmds.length) return;
+    const ok = await ctx.applyCommands(cmds, { title: t('atFlow.chirp.restore.title'), note: escapeHtml(t('atFlow.chirp.restore.note')) });
+    if (ok) {
+      const undo = { ...st.undo };
+      for (const key of CHIRP_RESTORE_KEYS) delete undo[key];
+      set({ undo, fixed: st.fixed.filter((x) => x !== 'debugChirp' && x !== 'chirpFf' && x !== 'chirpDmax') });
+      mem.restored = true;
+    }
+    render();
+  }
+
+  /** The Modes area (flight mode names, ranges) is read once per connection if the connect-time read did not store it. */
+  let modesLink: unknown = null;
+  function ensureModes(): void {
+    const l = ctx.link();
+    if (!l || modesLink === l || !ctx.bf.get().supported) return;
+    modesLink = l;
+    if (!rawOf(ctx.bf.get(), STEP.boxNames) || !rawOf(ctx.bf.get(), STEP.modeRanges)) void ctx.bf.refresh(AREA.modes).catch(() => undefined);
+  }
+
+  /** Live MSP_RC (switch detection, marker) and CHIRP-active flag while the chirp preparation or flight is open. */
+  let rcBusy = false;
+  let rcTick = 0;
+  async function pollRc(): Promise<void> {
+    if (rcBusy || disposed) return;
+    const f = readFacts(ctx);
+    if (!f.connected || !ctx.link() || ctx.link()?.busy) return;
+    if (methodOf(f) !== 'chirp' || (st.step !== 'prepare' && st.step !== 'flight')) return;
+    rcBusy = true;
+    rcTick++;
+    try {
+      mem.rc = decodeRc(await ctx.bf.send(C.RC));
+      const b = mem.bind;
+      if (b.phase === 'listening' && b.base) {
+        const det = detectAuxChange(b.base, mem.rc);
+        if (det) {
+          mem.bind = { ...b, phase: 'detected', det };
+          render();
+        } else if (Date.now() > listenUntil) {
+          mem.bind = { ...emptyBind(), msg: { kind: 'info', text: t('atFlow.chirp.switch.timeout') } };
+          render();
+        }
+      }
+      const boxes = readBoxes(ctx);
+      const id = chirpBoxId(boxes);
+      if (id !== null && rcTick % 3 === 0) {
+        const se = decodeStatusEx(await ctx.bf.send(C.STATUS_EX), ctx.bf.get().api);
+        mem.chirpActive = activeIdsFromFlags(boxes.map((x) => x.id), se.modeBits).has(id);
+      }
+    } catch {
+      /* the link is busy or the FC did not answer: try again on the next tick */
+    } finally {
+      rcBusy = false;
+      if (!disposed) updateChirpLive(root, mem.rc, mem.chirpActive);
+    }
+  }
+  const rcTimer = setInterval(() => void pollRc(), 150);
 
   async function erase(): Promise<void> {
     const f = readFacts(ctx);
@@ -401,7 +546,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     const vm = model();
     const plan = basicPlan(mem.run.res);
     if (basicApplyBlock(vm, plan)) return;
-    await applyCmds(plan.commands, t('atFlow.basic.result.applyTitle'), escapeHtml(t('atFlow.basic.result.applyNote')));
+    await applyCmds(plan.commands, t('atFlow.basic.result.applyTitle'), `${escapeHtml(t('atFlow.basic.result.applyNote'))}<br>${escapeHtml(t('atFlow.firstFlight'))}`);
   }
 
   async function applyExpert(): Promise<void> {
@@ -410,7 +555,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     const cmds = selectedCommands(units, mem.ui.selected);
     if (expertApplyBlock(model(), cmds.length)) return;
     const q = mem.run.res.quality;
-    const note = `${escapeHtml(t('atFlow.propose.applyNote'))}${q.label === 'poor' ? `<br>${t('atFlow.propose.applyPoor')}` : ''}`;
+    const note = `${escapeHtml(t('atFlow.propose.applyNote'))}<br>${escapeHtml(t('atFlow.firstFlight'))}${q.label === 'poor' ? `<br>${t('atFlow.propose.applyPoor')}` : ''}`;
     await applyCmds(cmds, t('atFlow.propose.applyTitle'), note);
   }
 
@@ -492,7 +637,9 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         mem.error = null;
         mem.ui.selected = new Set();
         publishSuggestion(null);
-        st = { ...initialState(), parts: st.parts.style || st.parts.frameIn ? st.parts : emptyParts(), beep: st.beep, folded: st.folded };
+        mem.bind = emptyBind();
+        mem.restored = false;
+        st = { ...initialState(), parts: st.parts.style || st.parts.frameIn ? st.parts : emptyParts(), beep: st.beep, method: st.method, folded: st.folded };
         save();
         return render();
       }
@@ -520,6 +667,23 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       }
       case 'restore':
         return restore(arg);
+      case 'method': {
+        if (arg !== 'chirp' && arg !== 'sticks') return;
+        if (arg === 'chirp' && readFacts(ctx).hasChirp === false) return;
+        coachReset();
+        mem.bind = emptyBind();
+        set({ method: arg });
+        return render();
+      }
+      case 'bind-start':
+        return bindStart();
+      case 'bind-cancel':
+        mem.bind = emptyBind();
+        return render();
+      case 'bind-save':
+        return bindSave();
+      case 'chirp-restore':
+        return chirpRestore();
       case 'fix':
         return fix([arg as CheckId]);
       case 'fix-all':
@@ -541,13 +705,15 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         lastIndex = -1;
         return tick();
       case 'coach-prev': {
-        let i = coachAt(SCRIPT, c.elapsed, c.skipFlips).index - 1;
-        if (c.skipFlips && SCRIPT[i]?.optional) i--;
+        const sc = script();
+        let i = coachAt(sc, c.elapsed, c.skipFlips).index - 1;
+        while (c.skipFlips && sc[i]?.optional && i > 0) i--;
         return coachJump(i);
       }
       case 'coach-next': {
-        let i = coachAt(SCRIPT, c.elapsed, c.skipFlips).index + 1;
-        if (c.skipFlips && SCRIPT[i]?.optional) i++;
+        const sc = script();
+        let i = coachAt(sc, c.elapsed, c.skipFlips).index + 1;
+        while (c.skipFlips && sc[i]?.optional && i < sc.length - 1) i++;
         return coachJump(i);
       }
       case 'coach-reset':
@@ -698,7 +864,10 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     if (root.contains(document.activeElement) && (document.activeElement as HTMLElement).matches('input[type=text], input[type=number], select')) return;
     render();
   };
-  const offState = ctx.state.subscribe(refresh);
+  const offState = ctx.state.subscribe(() => {
+    ensureModes();
+    refresh();
+  });
   const offBf = ctx.bf.subscribe(refresh);
   const offAi = ctx.ai.subscribe(() => {
     if (st.step === 'parts' || st.step === 'propose') refresh();
@@ -725,6 +894,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   }
   // Expert lands on the analysis when a log is loaded
   if (expert() && mem.run && st.step === 'import') st = { ...st, step: 'propose' };
+  ensureModes();
   render();
   if (mem.coach.running) startTimer();
   const handed = takePendingLog();
@@ -735,6 +905,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   return () => {
     disposed = true;
     if (live === render) live = null;
+    clearInterval(rcTimer);
     stopTimer(); // the coach clock keeps its start time, so it continues when the tab opens again
     offState();
     offBf();

@@ -5,6 +5,7 @@
  */
 import { encodeRc, encodeRxMap } from '../bf/receiver';
 import { activeModeIds, flagsFromActiveIds, type ModeRange } from '../bf/modes';
+import { demoPilotAux } from './demo-pilot';
 
 const BOXES: [id: number, name: string][] = [
   [0, 'ARM'],
@@ -18,6 +19,7 @@ const BOXES: [id: number, name: string][] = [
   [35, 'FLIP OVER AFTER CRASH'],
   [36, 'PREARM'],
   [39, 'VTX PIT MODE'],
+  [62, 'CHIRP'], // demo id; the real permanent id is read from MSP_BOXIDS
 ];
 const BOX_IDS = BOXES.map((b) => b[0]);
 
@@ -172,6 +174,7 @@ function rcChannels(t: number): number[] {
   ch[5] = Math.round(1000 + tri * 1000);
   ch[6] = 1000;
   ch[7] = 1000;
+  ch[8] = demoPilotAux(); // AUX5: the switch the simulated pilot flips (demo-pilot.ts)
   ch[14] = Math.round(1000 + Math.min(100, 97 + wave(1.3) * 2.5) * 10); // LQ %
   ch[15] = Math.round(1000 + (0.83 + wave(0.8) * 0.04) * 1000); // RSSI
   return ch;
@@ -181,6 +184,20 @@ function rcChannels(t: number): number[] {
 export function demoStatusModes(t: number): { modeFlags: number; pidProfile: number; rateProfile: number } {
   const flags = flagsFromActiveIds(BOX_IDS, activeModeIds(st.ranges, rcChannels(t)));
   return { modeFlags: flags >>> 0, pidProfile: st.pidProfile, rateProfile: st.rateProfile };
+}
+
+/**
+ * CLI `set f_<axis>` / `set d_max_<axis>` of the demo link (feedforward weight and D-Max of the active PID profile),
+ * so the chirp preparation and its restore step show up in MSP_PID_ADVANCED. Returns false for other keys.
+ */
+export function demoSetPidKey(key: string, value: number): boolean {
+  const m = /^(f|d_max)_(roll|pitch|yaw)$/.exec(key.toLowerCase());
+  if (!m || !Number.isFinite(value)) return false;
+  const axis = ['roll', 'pitch', 'yaw'].indexOf(m[2]!);
+  const adv = st.adv[st.pidProfile]!;
+  if (m[1] === 'f') u16le(adv, 32 + axis * 2, Math.max(0, Math.round(value)));
+  else adv[39 + axis] = Math.max(0, Math.min(255, Math.round(value)));
+  return true;
 }
 
 export function demoTuning(cmd: number, payload: Uint8Array | undefined, t: number): Uint8Array | null {

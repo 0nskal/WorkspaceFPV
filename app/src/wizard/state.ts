@@ -157,7 +157,11 @@ export function pidOld(fc: Pid3 | null | undefined): Record<string, string> {
  * back. The restore lines come last on purpose: a slider apply recalculates the PIDs and would otherwise undo them.
  */
 export function applyAndRestore(changes: string[], undo: Record<string, string>): { commands: string[]; restore: string[] } {
-  const restore = CHIRP_RESTORE_KEYS.filter((k) => undo[k] !== undefined).map((k) => `set ${k} = ${undo[k]}`);
+  // A slider apply rebuilds FF and D-Max from the sliders, so restoring their raw pre-test values afterwards would
+  // overwrite a proposed FF/D-Max change. Then only the keys the sliders do not own (debug mode) are restored.
+  const sliderApply = changes.some((c) => c.trim() === 'simplified_tuning apply');
+  const keys = sliderApply ? CHIRP_RESTORE_KEYS.filter((k) => !/^(f|d_max)_(roll|pitch|yaw)$/.test(k)) : CHIRP_RESTORE_KEYS;
+  const restore = keys.filter((k) => undo[k] !== undefined).map((k) => `set ${k} = ${undo[k]}`);
   return { commands: [...changes.filter((c) => !restore.includes(c)), ...restore], restore };
 }
 

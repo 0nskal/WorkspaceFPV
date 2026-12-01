@@ -68,7 +68,9 @@ function check(name, ok, info = '') {
   check('was -> will rows', rows.length === 2 && rows[0].kind === 'slider' && rows[0].from === 1 && rows[0].to === 1.05 && rows[1].term === 'P' && rows[1].from === 48 && rows[1].to === 45, JSON.stringify(rows));
   const undo = { debug_mode: 'NONE', f_roll: '120', d_max_roll: '40', p_roll: '48' };
   const both = applyAndRestore(['set simplified_d_gain = 105', 'simplified_tuning apply'], undo);
-  check('apply + restore: change first, restore last', both.commands.join('|') === 'set simplified_d_gain = 105|simplified_tuning apply|set debug_mode = NONE|set f_roll = 120|set d_max_roll = 40' && both.restore.length === 3, both.commands.join('|'));
+  check('apply + restore with sliders: sliders rebuild FF/D-Max, only debug mode restored', both.commands.join('|') === 'set simplified_d_gain = 105|simplified_tuning apply|set debug_mode = NONE' && both.restore.length === 1, both.commands.join('|'));
+  const raw = applyAndRestore(['set p_roll = 45'], undo);
+  check('apply + restore with raw CLI: change first, all test keys restored last', raw.commands.join('|') === 'set p_roll = 45|set debug_mode = NONE|set f_roll = 120|set d_max_roll = 40' && raw.restore.length === 3, raw.commands.join('|'));
   check('restore only when nothing changes', applyAndRestore([], undo).commands.length === 3 && applyAndRestore([], {}).commands.length === 0);
   check('restore keys leave the undo map, PIDs stay', JSON.stringify(withoutChirpKeys(undo)) === '{"p_roll":"48"}');
 }

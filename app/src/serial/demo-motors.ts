@@ -2,7 +2,7 @@
  * Demo FC data for the Motors / Blackbox / OSD / CLI tabs (hooked into demo.ts with one line each).
  * Simulated board: SpeedyBee F405 V4, BF 4.5.1 (API 1.46), 6S, ELRS on UART2 (CRSF), Bluejay ESCs, 16 MB dataflash.
  */
-import { synthLog } from '../analysis/synth';
+import { DEMO_TUNE, synthTuneFlight } from '../analysis/synth-tune';
 import { encodeFlashReadResponse, encodeFlashSummary, encodeBlackboxConfigRead, MSPB } from '../bf/blackbox';
 import { DEBUG_MODES_45, encodeMotor3d, decodeMotor3d, encodeMotorTelemetry, featureOn, MOTOR_3D_DEFAULTS, MOTOR_FEATURE, MSPM } from '../bf/motors';
 import { encodeOsdConfig, encodePos, MSPO, type OsdConfig } from '../bf/osd';
@@ -103,49 +103,63 @@ function tag88(v: number[]): number[] {
   return [tag, ...body];
 }
 
-const FIELDS = ['loopIteration', 'time', 'setpoint[0]', 'setpoint[1]', 'setpoint[2]', 'setpoint[3]', 'gyroADC[0]', 'gyroADC[1]', 'gyroADC[2]', 'motor[0]', 'motor[1]', 'motor[2]', 'motor[3]'];
+const FIELDS = ['loopIteration', 'time', 'setpoint[0]', 'setpoint[1]', 'setpoint[2]', 'rcCommand[3]', 'gyroADC[0]', 'gyroADC[1]', 'gyroADC[2]', 'motor[0]', 'motor[1]', 'motor[2]', 'motor[3]', 'debug[0]', 'debug[1]', 'debug[2]', 'debug[3]'];
+/** Header keys written by the encoder itself (the rest of the synthetic header is copied as is). */
+const OWN_KEYS = new Set(['Product', 'Data version', 'I interval', 'P interval', 'minthrottle', 'maxthrottle', 'motorOutput', 'looptime', 'pid_process_denom']);
 
+/**
+ * The demo quad's flash holds one tuning flight (analysis/synth-tune.ts): warm-up, punches, chops and the CHIRP
+ * sweeps of roll, pitch and yaw with debug_mode = CHIRP, so "Read from the drone" in the Autotune tab gets the same
+ * log a real tuning flight would give.
+ */
 function buildDemoBbl(): Uint8Array {
   const fs = 2000;
-  const log = synthLog({ seconds: 14, fs, seed: 11 });
+  const log = synthTuneFlight({ ...DEMO_TUNE, fs });
+  const extra = Object.entries(log.settings?.raw ?? {})
+    .filter(([k]) => !OWN_KEYS.has(k) && !k.startsWith('Field'))
+    .map(([k, v]) => `H ${k}:${v}`);
   const header = [
     'H Product:Blackbox flight data recorder by Nicholas Sherlock',
     'H Data version:2',
     'H I interval:32',
-    'H P interval:1/1',
+    'H P interval:1/2',
     `H Field I name:${FIELDS.join(',')}`,
-    'H Field I signed:0,0,1,1,1,1,1,1,1,0,1,1,1',
-    'H Field I predictor:0,0,0,0,0,0,0,0,0,11,5,5,5',
-    'H Field I encoding:1,1,0,0,0,0,0,0,0,1,0,0,0',
-    'H Field P predictor:6,2,1,1,1,1,3,3,3,3,3,3,3',
-    'H Field P encoding:9,0,8,8,8,8,7,7,7,6,6,6,6',
+    'H Field I signed:0,0,1,1,1,0,1,1,1,0,1,1,1,1,1,1,1',
+    'H Field I predictor:0,0,0,0,0,0,0,0,0,11,5,5,5,0,0,0,0',
+    'H Field I encoding:1,1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0',
+    'H Field P predictor:6,2,1,1,1,1,3,3,3,3,3,3,3,1,1,1,1',
+    'H Field P encoding:9,0,8,8,8,8,7,7,7,6,6,6,6,6,6,6,6',
     'H minthrottle:1070',
     'H maxthrottle:2000',
     'H motorOutput:48,2047',
-    'H Firmware type:Betaflight',
-    'H Firmware revision:Betaflight 4.5.1 (77d01ba3b) STM32F405',
-    'H Firmware date:Jan  8 2025 10:23:01',
-    'H Board information:SPBE SPEEDYBEEF405V4',
-    'H Craft name:5" Freestyle',
     'H looptime:125',
-    'H pid_process_denom:1',
-    'H gyro_scale:0x3f800000',
-    'H debug_mode:0',
+    'H pid_process_denom:2',
+    ...extra,
     'H Log start datetime:2026-11-16T10:00:00.000+00:00',
   ].join('\n') + '\n';
   const out: number[] = [];
   for (let i = 0; i < header.length; i++) out.push(header.charCodeAt(i) & 0xff);
+  const dbg = log.debug!;
+  const thr = log.throttle!;
   let prev: number[] | null = null;
   let prev2: number[] | null = null;
   for (let k = 0; k < log.rows; k++) {
-    const f = [k, Math.round(k * (1e6 / fs)), ...[0, 1, 2].map((a) => Math.round(log.setpoint[a]![k]!)), 1000 + Math.round((k / 40) % 1000), ...[0, 1, 2].map((a) => Math.round(log.gyro[a]![k]!)), ...[0, 1, 2, 3].map((m) => Math.round(log.motor[m]![k]!))];
+    const f = [
+      k,
+      Math.round(k * (1e6 / fs)),
+      ...[0, 1, 2].map((a) => Math.round(log.setpoint[a]![k]!)),
+      Math.round(thr[k]!),
+      ...[0, 1, 2].map((a) => Math.round(log.gyro[a]![k]!)),
+      ...[0, 1, 2, 3].map((m) => Math.round(log.motor[m]![k]!)),
+      ...[0, 1, 2, 3].map((d) => Math.round(dbg[d]![k]!)),
+    ];
     if (k % 32 === 0 || !prev || !prev2) {
-      out.push(0x49, ...uvb(f[0]!), ...uvb(f[1]!), ...f.slice(2, 9).flatMap((v) => svb(v)), ...uvb(f[9]! - 48), ...svb(f[10]! - f[9]!), ...svb(f[11]! - f[9]!), ...svb(f[12]! - f[9]!));
+      out.push(0x49, ...uvb(f[0]!), ...uvb(f[1]!), ...f.slice(2, 5).flatMap((v) => svb(v)), ...uvb(f[5]!), ...f.slice(6, 9).flatMap((v) => svb(v)), ...uvb(f[9]! - 48), ...svb(f[10]! - f[9]!), ...svb(f[11]! - f[9]!), ...svb(f[12]! - f[9]!), ...f.slice(13, 17).flatMap((v) => svb(v)));
       prev = prev2 = f;
     } else {
       const avg = (i: number) => Math.trunc((prev![i]! + prev2![i]!) / 2);
-      const d = [f[1]! - (2 * prev[1]! - prev2[1]!), f[2]! - prev[2]!, f[3]! - prev[3]!, f[4]! - prev[4]!, f[5]! - prev[5]!, f[6]! - avg(6), f[7]! - avg(7), f[8]! - avg(8), f[9]! - avg(9), f[10]! - avg(10), f[11]! - avg(11), f[12]! - avg(12)];
-      out.push(0x50, ...svb(d[0]!), ...tag4s16(d.slice(1, 5)), ...tag23(d.slice(5, 8)), ...tag88(d.slice(8, 12)));
+      const d = [f[1]! - (2 * prev[1]! - prev2[1]!), f[2]! - prev[2]!, f[3]! - prev[3]!, f[4]! - prev[4]!, f[5]! - prev[5]!, f[6]! - avg(6), f[7]! - avg(7), f[8]! - avg(8), f[9]! - avg(9), f[10]! - avg(10), f[11]! - avg(11), f[12]! - avg(12), f[13]! - prev[13]!, f[14]! - prev[14]!, f[15]! - prev[15]!, f[16]! - prev[16]!];
+      out.push(0x50, ...svb(d[0]!), ...tag4s16(d.slice(1, 5)), ...tag23(d.slice(5, 8)), ...tag88(d.slice(8, 16)));
       prev2 = prev;
       prev = f;
     }

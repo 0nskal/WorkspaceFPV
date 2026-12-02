@@ -1,10 +1,13 @@
 // Autotune PID flow logic (state machine, backups/restore, checklist, flight script, parts, header PIDs): npm test
 import assert from 'node:assert/strict';
 import { STEPS, initialState, blockFor, canJump, go, backupName, parseSet, parseState, recordUndo, restoreCommands, pidMismatch, pidOld, addBackup, MAX_BACKUPS, trend, startBlock, ticksDone, emptyTicks, applyAndRestore, withoutChirpKeys } from './state.ts';
-import { phasesOf, phaseIndexOf } from './flight-script.ts';
+import { CARD, CHIRP_ORDER, flyMinutes, redoPlan } from './flight-script.ts';
+import { tuneResult, inconsistencies } from './tune-result.ts';
+import { synthTuneFlight, DEMO_TUNE } from '../analysis/synth-tune.ts';
+import { autotune } from '../analysis/autotune.ts';
+import { throttleEvents } from '../analysis/tune-flight.ts';
 import { axisVerdict, axesCovered, planRows, isChirpLog } from './chirp-result.ts';
 import { prepareChecks, allFixes, bestSampleRate, NEEDED_FIELDS, chirpRestoreCommands } from './prepare.ts';
-import { SCRIPTS, coachAt, startOf, scriptSeconds } from './flight-script.ts';
 import { emptyFacts, emptyParts, mergeDetected, missingParts, ruleProfile, typicalBuild, aiFacts } from './parts.ts';
 import { headerPid, motorRange, parseHeader } from '../bf/bbl.ts';
 import { chirpBoxId, chirpRanges, detectAuxChange, planChirpBinding, rangeAround } from './chirp.ts';
@@ -16,7 +19,7 @@ function check(name, ok, info = '') {
   if (!ok) fails++;
 }
 
-// 1. Four steps: the flight needs the safety copy, the result needs a log; the checklist only gates the timer
+// 1. Four steps: the flight needs the safety copy, the result needs a log; the checklist is the pilot's own
 {
   const g = { backup: null, armed: false, ticks: emptyTicks(), hasLog: false };
   check('steps order', STEPS.join() === 'prepare,flight,import,propose');
@@ -36,19 +39,17 @@ function check(name, ok, info = '') {
   check('going back keeps reached', s2.step === 'prepare' && s2.reached === 'flight');
   // checklist: chirp needs four ticks, stick moves two
   const two = { ...emptyTicks(), battery: true, space: true };
-  check('stick moves: two ticks start the timer', startBlock(two, 'sticks') === null && startBlock(emptyTicks(), 'sticks') === 'needTicks');
-  check('chirp: four ticks start the timer', startBlock(two, 'chirp') === 'needTicks' && startBlock({ ...two, switchOff: true, disarm: true }, 'chirp') === null && ticksDone({ ...two, switchOff: true }, 'chirp') === false);
+  check('stick moves: two ticks = ready', startBlock(two, 'sticks') === null && startBlock(emptyTicks(), 'sticks') === 'needTicks');
+  check('chirp: four ticks = ready', startBlock(two, 'chirp') === 'needTicks' && startBlock({ ...two, switchOff: true, disarm: true }, 'chirp') === null && ticksDone({ ...two, switchOff: true }, 'chirp') === false);
 }
 
-// 1b. Flight plan strip: a handful of phases instead of 16 cards
+// 1b. Flight card: four blocks, no timer; chirp axes in firmware order; redo only what is missing
 {
-  const ph = phasesOf(SCRIPTS.chirp);
-  check('chirp plan phases', ph.map((p) => p.id).join() === 'takeoff,passes,roll,pitch,yaw,repeat,land', ph.map((p) => p.id).join());
-  check('phase seconds add up', ph.reduce((s, p) => s + p.seconds, 0) === scriptSeconds(SCRIPTS.chirp));
-  check('phase of a step', phaseIndexOf(ph, 0) === 0 && phaseIndexOf(ph, ph[2].from) === 2 && phaseIndexOf(ph, SCRIPTS.chirp.length - 1) === ph.length - 1);
-  check('the optional series is one optional phase', ph.find((p) => p.id === 'repeat').optional === true);
-  const st = phasesOf(SCRIPTS.basic);
-  check('stick plan phases', st.map((p) => p.id).join() === 'hover,roll,pitch,yaw,mix,land', st.map((p) => p.id).join());
+  check('chirp card A-D', CARD.chirp.join() === 'warmup,throttle,chirp,land');
+  check('stick card A-D', CARD.sticks.join() === 'warmup,throttle,sticks,land');
+  check('axis order roll, pitch, yaw', CHIRP_ORDER.join() === 'roll,pitch,yaw');
+  check('about 3 min in the air', flyMinutes('chirp') === 3 && flyMinutes('sticks') >= 2);
+  check('redo only yaw', redoPlan(['yaw']).yawOnly && !redoPlan(['pitch', 'yaw']).yawOnly && redoPlan(['chops']).parts.join() === 'chops');
 }
 
 // 1c. Result of a chirp flight: verdicts per axis, was -> will be, apply + restore in one write
@@ -149,20 +150,6 @@ function check(name, ok, info = '') {
   check('needed fields bits', NEEDED_FIELDS.map((x) => x[0]).join() === '1,2,7,10');
   const good = prepareChecks({ ...f, bbSampleRate: 1, bbDisabledMask: 0, debugName: 'GYRO_SCALED', bidir: true });
   check('good setup: no fixes', allFixes(good).commands.length === 0);
-}
-
-// 5. Flight script and coach clock
-{
-  const s = SCRIPTS.basic;
-  check('script: 8 steps, ends with land', s.length === 8 && s[s.length - 1].id === 'land' && s.find((x) => x.id === 'flips').optional);
-  check('script seconds', scriptSeconds(s) === 70 && scriptSeconds(s, false) === 60);
-  const p0 = coachAt(s, 0);
-  check('coach start', p0.index === 0 && p0.left === 10 && !p0.done);
-  const p1 = coachAt(s, 12.5);
-  check('coach at 12.5 s -> roll', p1.index === 1 && p1.left === 8 && Math.abs(p1.frac - 0.25) < 1e-9);
-  check('coach skips optional', coachAt(s, 50, true).index === 6 && coachAt(s, 50).index === 5);
-  check('coach done at land', coachAt(s, 999).done && coachAt(s, 999).index === 7);
-  check('startOf', startOf(s, 3) === 30 && startOf(s, 7, true) === 60);
 }
 
 // 6. Parts: FC prefill never overwrites user input; rules; typical builds; AI facts carry no names
@@ -271,15 +258,73 @@ function check(name, ok, info = '') {
   const bb = prepareChecks({ ...f, api: 47, bbDisabledMask: (1 << 9) | (1 << 13) }, 'chirp').find((c) => c.id === 'fields');
   check('chirp needs debug and unfiltered gyro fields', bb.status === 'fix' && bb.fix.includes('set blackbox_disable_debug = OFF') && bb.fix.includes('set blackbox_disable_gyrounfilt = OFF'));
 
-  // script and gates
-  const cs2 = SCRIPTS.chirp;
-  const axes = cs2.filter((s) => ['chirpRoll', 'chirpPitch', 'chirpYaw'].includes(s.id)).map((s) => s.id);
-  check('chirp script: roll, pitch, yaw, twice', axes.join() === 'chirpRoll,chirpPitch,chirpYaw,chirpRoll,chirpPitch,chirpYaw');
-  check('chirp script: second round is optional', cs2.filter((s) => s.optional).length === 6 && !cs2.slice(0, 9).some((s) => s.optional) && scriptSeconds(cs2, false) < scriptSeconds(cs2));
-  check('chirp script ends untimed', cs2[cs2.length - 1].seconds === 0 && coachAt(cs2, 9999, false).done);
+  // gates
   const g = { backup: 'x', armed: false, ticks: emptyTicks(), hasLog: false, needSwitch: true };
   check('flight needs the CHIRP switch', blockFor('flight', g) === 'needSwitch' && blockFor('flight', { ...g, needSwitch: false }) === null);
   check('method defaults to chirp and survives parsing', initialState().method === 'chirp' && parseState(JSON.stringify({ v: 1, method: 'sticks' })).method === 'sticks' && parseState(JSON.stringify({ v: 1, method: 'x' })).method === 'chirp');
+}
+
+// 9. One log, three results: segments, PID from chirp only, filters never weaker, propwash from the chops
+{
+  const fs = 1000;
+  // throttle events on a hand-made trace
+  const thr = new Float32Array(20 * fs).fill(35);
+  for (const t0 of [2, 8, 14]) {
+    for (let i = t0 * fs; i < (t0 + 1.5) * fs; i++) thr[i] = 100;
+    for (let i = (t0 + 1.5) * fs; i < (t0 + 2.6) * fs; i++) thr[i] = 3;
+  }
+  const ev = throttleEvents(thr, fs);
+  check('three punches and three chops found', ev.punches.length === 3 && ev.chops.length === 3, `${ev.punches.length}/${ev.chops.length}`);
+  check('punch time and length', Math.abs(ev.punches[0].t - 2) < 0.1 && Math.abs(ev.punches[0].seconds - 1.5) < 0.15);
+  check('no events in a calm hover', throttleEvents(new Float32Array(5 * fs).fill(40), fs).punches.length === 0);
+
+  const log = synthTuneFlight(DEMO_TUNE);
+  const r = autotune([log]);
+  const seg = r.segments;
+  check('tuning flight: all parts found', seg.missing.length === 0 && seg.punches.length === 3 && seg.chops.length === 3, JSON.stringify(seg.missing));
+  check('tuning flight: one sweep per axis in order', seg.chirp.map((c) => c.axis).join() === '0,1,2' && seg.chirp.every((c) => c.complete));
+  check('timeline is sorted', seg.timeline.every((x, i, a) => i === 0 || a[i - 1].t0 <= x.t0));
+  const tr = tuneResult(r, { frameIn: 5 });
+  check('PID from the chirp: roll improves, pitch and yaw fine', tr.pid.level === 'improve' && tr.pid.axes[0].status === 'improve' && tr.pid.axes[1].status === 'ok' && tr.pid.axes[2].status === 'ok', tr.pid.axes.map((a) => a.status + ':' + a.reason).join());
+  check('PID change goes down on a low margin', tr.pid.axes[0].factor !== null && tr.pid.axes[0].factor < 1 && tr.pid.axes[1].factor === null);
+  check('propwash measured and proposes dynamic idle', tr.propwash.level === 'improve' && tr.propwash.commands.join() === 'set dyn_idle_min_rpm = 33', tr.propwash.level);
+  check('filters judged from the punches', tr.filters.level !== 'missing');
+  check('demo result is consistent', inconsistencies(tr, r.settings.raw).length === 0, inconsistencies(tr, r.settings.raw).join('; '));
+  check('slider apply once at the end', tr.commands.filter((c) => c === 'simplified_tuning apply').length <= 1 && (tr.commands.at(-1) === 'simplified_tuning apply' || !tr.commands.includes('simplified_tuning apply')));
+  check('PID never from the step response for a chirp log', !tr.commands.some((c) => /^set (p|i|d|f)_(roll|pitch|yaw)/.test(c) && !r.chirpRec.cli.includes(c)));
+
+  // missing parts: no punches -> filters "no data", no chops -> propwash "no data", no yaw -> yaw nodata
+  const lazy = synthTuneFlight({ ...DEMO_TUNE, fs: 1000, seconds: 12, cycles: 0, axes: [0, 1] });
+  const r2 = autotune([lazy]);
+  check('missing parts reported', ['punches', 'chops', 'yaw'].every((p) => r2.segments.missing.includes(p)), r2.segments.missing.join());
+  const tr2 = tuneResult(r2, {});
+  check('no punches: filters have no data', tr2.filters.level === 'missing' && !tr2.filters.commands.length);
+  check('no chops: propwash has no data', tr2.propwash.level === 'missing' && !tr2.propwash.commands.length);
+  check('no yaw sweep: yaw unchanged', tr2.pid.axes[2].status === 'nodata' && tr2.pid.axes[2].factor === null);
+
+  // safety: weaker D / gyro filters and fewer notches are never proposed, even when the engine suggests them
+  const adv = (id, cli, sliders) => ({ id, key: 'x', severity: 'suggest', confidence: 1, cli, sliders });
+  const weak = { ...r, filters: { ...r.filters, advice: [
+    adv('filters.dtermRaise', [], [{ slider: 'dtermMultiplier', cli: 'simplified_dterm_filter_multiplier', from: 1, to: 1.1 }]),
+    adv('filters.gyroRaise', [], [{ slider: 'gyroMultiplier', cli: 'simplified_gyro_filter_multiplier', from: 1, to: 1.2 }]),
+    adv('filters.dynNotchOff', ['set dyn_notch_count = 0'], []),
+  ] } };
+  const tw = tuneResult(weak, {});
+  check('no weaker filter in the change', !tw.commands.some((c) => /dterm|gyro_filter|dyn_notch_count/.test(c)) && tw.filters.notes.includes('noWeaker'));
+  const stronger = { ...r, filters: { ...r.filters, advice: [adv('filters.dtermLower', [], [{ slider: 'dtermMultiplier', cli: 'simplified_dterm_filter_multiplier', from: 1, to: 0.9 }])] } };
+  const ts = tuneResult(stronger, {});
+  check('a stronger D filter is allowed', ts.filters.level === 'improve' && ts.commands.includes('set simplified_dterm_filter_multiplier = 90'));
+  check('guard catches a weaker D filter', inconsistencies({ ...ts, commands: ['set simplified_dterm_filter_multiplier = 120'] }, { simplified_dterm_filter_multiplier: '100' }).some((x) => x.startsWith('weaker D')));
+  check('guard catches a raised gain on a low margin', inconsistencies({ ...tr, pid: { ...tr.pid, axes: [{ ...tr.pid.axes[0], factor: 1.1 }, ...tr.pid.axes.slice(1)] } }).length > 0);
+
+  // a risky axis: no automatic PID change at all (the sliders are shared)
+  const risky = { ...r, chirpRec: { ...r.chirpRec, axes: r.chirpRec.axes.map((a, i) => (i === 0 ? { ...a, status: 'risky', reason: 'highMs' } : a)) } };
+  const tk = tuneResult(risky, {});
+  check('risky axis: PID held, no commands', tk.pid.level === 'hold' && !tk.pid.commands.length && tk.pid.axes.every((a) => a.factor === null));
+  // roll and yaw share simplified_pi_gain (RPY mode): an "ok" axis that moves is marked as shared
+  const rpy = { ...r, settings: { ...r.settings, simplified: { ...r.settings.simplified, mode: 'rpy' } }, chirpRec: { ...r.chirpRec, axes: r.chirpRec.axes.map((a, i) => (i === 2 ? { ...a, gainFactor: 0.75 } : a)) } };
+  const tsh = tuneResult(rpy, {});
+  check('shared slider is explained, not a contradiction', tsh.pid.axes[2].shared === 'roll' && inconsistencies(tsh).length === 0);
 }
 
 assert.equal(fails, 0, `${fails} checks failed`);

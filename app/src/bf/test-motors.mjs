@@ -345,10 +345,10 @@ const u8 = (...n) => Uint8Array.from(n);
   for (const p of parts) { bytes.set(p, o); o += p.length; }
   check('demo flash fully downloaded', addr === sum.usedSize);
   const info = summarizeBbl(bytes);
-  check('demo log summary', info.logs === 1 && /Betaflight 4.5.1/.test(info.firmware) && info.duration > 13.9 && info.duration < 14.1, JSON.stringify(info));
+  check('demo log summary (one tuning flight)', info.logs === 1 && /Betaflight 2026/.test(info.firmware) && info.duration > 100 && info.duration < 120, JSON.stringify(info));
   const ld = await parseBbl(new Blob([bytes]), () => {});
   const res = analyze(ld, 'demo.bbl');
-  check('demo log analyses (step response found)', ld.rows === 28000 && res.axes[0].windows > 5, 'rows ' + ld.rows + ' windows ' + res.axes[0].windows + ' overshoot ' + res.axes[0].overshoot);
+  check('demo log decodes with throttle and CHIRP debug', ld.rows === 223000 && !!ld.throttle && ld.debug?.length === 4 && res.rows === ld.rows, 'rows ' + ld.rows + ' debug ' + ld.debug?.length + ' thr ' + !!ld.throttle);
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

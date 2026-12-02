@@ -25,7 +25,6 @@ import { copyText, downloadText, escapeHtml } from '../ui/dom';
 import { currentMode } from '../ui/mode';
 import { chirpBoxId, chirpRanges, detectAuxChange, planChirpBinding } from '../wizard/chirp';
 import { readBoxes, readFacts } from '../wizard/fc-facts';
-import { SCRIPTS, coachAt, startOf } from '../wizard/flight-script';
 import { aiFacts, emptyParts, mergeDetected, typicalBuild, type FcFacts, type Parts, type Style } from '../wizard/parts';
 import { allFixes, chirpRestoreCommands, CHIRP_RESTORE_KEYS, prepareChecks, type CheckId, type Method } from '../wizard/prepare';
 import {
@@ -60,9 +59,11 @@ import { drawHeatmap } from './autotune-charts';
 import { adviceText, currentSpectrogram, expertApplyBlock } from './autotune-expert';
 import { emptyBind, updateChirpLive, type BindUi } from './autotune-chirp';
 import { flightView, importView, prepareView, shell, startView, type ExpertTab, type Round, type Run, type UiState, type ViewModel } from './autotune-flow';
-import { resultBlock, resultView } from './autotune-result';
+import { resultBlock, resultView, tuneOf } from './autotune-result';
 import './autotune.css';
 import './autotune-ux.css';
+import './autotune-tune.css';
+import { motionAfterRender, type MotionSnap } from './autotune-motion';
 
 /** Survives tab and mode switches (not persisted: logs and rounds are big and belong to this session). */
 const mem: {
@@ -71,7 +72,6 @@ const mem: {
   rounds: Round[];
   busy: { frac: number; label: string } | null;
   error: string | null;
-  coach: { elapsed: number; running: boolean; skipFlips: boolean; startedAt: number; base: number };
   ui: UiState;
   /** Chirp: assigning a switch to CHIRP, the last MSP_RC sample and whether the FC reports CHIRP active. */
   bind: BindUi;
@@ -84,7 +84,6 @@ const mem: {
   rounds: [],
   busy: null,
   error: null,
-  coach: { elapsed: 0, running: false, skipFlips: false, startedAt: 0, base: 0 },
   ui: { tab: 'overview', stepMode: 'all', stepAxis: 'roll', chirpAxis: 'roll', signal: 'gyro', form: 'sliders', selected: new Set(), hot: false, open: {}, session: null },
   bind: emptyBind(),
   rc: [],
@@ -142,9 +141,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   let eraseBusy = false;
   let backupMsg: ViewModel['backupMsg'] = null;
   let backups = loadBackups();
-  let timer: ReturnType<typeof setInterval> | null = null;
-  let lastIndex = -1;
-  let audio: AudioContext | null = null;
+  let motion: MotionSnap | null = null;
   const expert = () => currentMode(ctx.settings) === 'expert';
 
   /** Fills empty fields from the FC once per connection (the user's own entries are never overwritten). */
@@ -161,7 +158,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   }
   /** Chirp only while the firmware lists the CHIRP mode; otherwise (or by choice) the stick moves. */
   const methodOf = (f: FcFacts): Method => (st.method === 'chirp' && f.hasChirp !== false ? 'chirp' : 'sticks');
-  const script = () => SCRIPTS[methodOf(readFacts(ctx)) === 'chirp' ? 'chirp' : 'basic'];
 
   /** MODE_RANGES of the FC (20 slots) as the Modes area stored them; empty until they were read. */
   function modeRanges(): ModeRange[] {
@@ -190,8 +186,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       backupMsg,
       eraseBusy,
       checks: prepareChecks(f, m),
-      script: SCRIPTS[m === 'chirp' ? 'chirp' : 'basic'],
-      coach: mem.coach,
       run: mem.run,
       busy: mem.busy,
       error: mem.error,
@@ -235,7 +229,10 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     }
     const scroll = root.scrollTop;
     const focusId = (document.activeElement as HTMLElement | null)?.id;
+    const focusTick = (document.activeElement as HTMLElement | null)?.dataset?.tick;
     root.innerHTML = html;
+    motion = motionAfterRender(root, motion, { step: st.started ? st.step : 'start', stepIndex: st.started ? stepIndex(st.step) : -1, run: mem.run });
+    if (focusTick) root.querySelector<HTMLElement>(`input[data-tick="${focusTick}"]`)?.focus();
     root.scrollTop = scroll;
     if (focusId) root.querySelector<HTMLElement>(`#${CSS.escape(focusId)}`)?.focus();
     // heatmap canvas is drawn after layout
@@ -259,64 +256,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     save();
     root.scrollTop = 0;
     render();
-  }
-
-  /* ---------- coach (timer only; nothing is sent anywhere) ---------- */
-  function beep(): void {
-    if (!st.beep) return;
-    try {
-      audio ??= new AudioContext();
-      const o = audio.createOscillator();
-      const g = audio.createGain();
-      o.frequency.value = 880;
-      g.gain.value = 0.08;
-      o.connect(g).connect(audio.destination);
-      o.start();
-      o.stop(audio.currentTime + 0.15);
-    } catch {
-      /* no audio: the cards still change */
-    }
-  }
-  function tick(): void {
-    const c = mem.coach;
-    if (c.running) c.elapsed = c.base + (Date.now() - c.startedAt) / 1000;
-    const pos = coachAt(script(), c.elapsed, c.skipFlips);
-    if (pos.done && c.running) {
-      c.running = false;
-      c.base = c.elapsed;
-      stopTimer();
-    }
-    if (st.step !== 'flight') return;
-    if (pos.index !== lastIndex || !c.running) {
-      if (lastIndex >= 0 && pos.index !== lastIndex) beep();
-      lastIndex = pos.index;
-      render();
-      return;
-    }
-    const count = root.querySelector<HTMLElement>('[data-count]');
-    if (count && script()[pos.index]!.seconds) count.innerHTML = `${pos.left}<small>${t('atFlow.flight.sec')}</small>`;
-    const bar = root.querySelector<HTMLElement>('[data-prog]');
-    if (bar) bar.style.width = `${Math.round(pos.frac * 100)}%`;
-  }
-  function startTimer(): void {
-    stopTimer();
-    timer = setInterval(tick, 250);
-  }
-  function stopTimer(): void {
-    if (timer) clearInterval(timer);
-    timer = null;
-  }
-  function coachJump(index: number): void {
-    const c = mem.coach;
-    c.elapsed = c.base = startOf(script(), Math.max(0, Math.min(script().length - 1, index)), c.skipFlips);
-    c.startedAt = Date.now();
-    lastIndex = -1;
-    tick();
-  }
-  function coachReset(): void {
-    stopTimer();
-    mem.coach = { elapsed: 0, running: false, skipFlips: mem.coach.skipFlips, startedAt: 0, base: 0 };
-    lastIndex = -1;
   }
 
   /* ---------- analysis ---------- */
@@ -622,14 +561,14 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   /** Result of a chirp flight: the proposed change and the restore of the test settings in one confirmed write. */
   async function applyRestore(): Promise<void> {
     if (!mem.run) return;
-    const plan = basicPlan(mem.run.res);
-    if (resultBlock(model(), plan)) return;
+    const vm = model();
+    const change = tuneOf(vm)?.commands ?? [];
+    if (resultBlock(vm, change)) return;
     const f = readFacts(ctx);
-    const change = plan.kind === 'change' ? plan.commands : [];
     const { commands, restore } = applyAndRestore(change, st.undo);
     if (!commands.length) return;
     const old = oldValues(change, mem.run.res, f);
-    const note = change.length ? `${escapeHtml(t('atUx.res.confirmNote'))}<br>${escapeHtml(t('atFlow.firstFlight'))}` : escapeHtml(t('atUx.res.confirmRestoreOnly'));
+    const note = change.length ? `${escapeHtml(t('atUx.res.confirmNote'))}<br>${escapeHtml(t('atUx.res.firstFlight'))}` : escapeHtml(t('atUx.res.confirmRestoreOnly'));
     const ok = await ctx.applyCommands(commands, { title: t(change.length ? 'atUx.res.confirmTitle' : 'atFlow.chirp.restore.title'), note });
     if (!ok) return;
     let undo = change.length ? recordUndo(st.undo, change, old) : st.undo;
@@ -677,7 +616,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     if (mem.ui.hot) L.push('The pilot says the motors came down hot.');
     const adv = [...r.pids.advice, ...r.filters.advice, ...(r.chirp?.advice ?? [])].filter((a) => a.severity !== 'ok').slice(0, 12);
     if (adv.length) L.push(`${t('atFlow.ai.rules')}\n- ${adv.map(adviceText).join('\n- ')}`);
-    const cmds = expert() ? selectedCommands(applyUnits(r, mem.ui.form), mem.ui.selected) : basicPlan(r).commands;
+    const cmds = isChirpLog(r) ? (tuneOf(model())?.commands ?? []) : expert() ? selectedCommands(applyUnits(r, mem.ui.form), mem.ui.selected) : basicPlan(r).commands;
     L.push(cmds.length ? `${t('atFlow.ai.cmds')}\n${cmds.join('\n')}` : t('atFlow.ai.noCmds'));
     L.push(t('atFlow.ai.ask'));
     ctx.askAi(L.join('\n'));
@@ -699,7 +638,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   }
 
   async function act(name: string, arg: string): Promise<void> {
-    const c = mem.coach;
     switch (name) {
       case 'connect':
         return void ctx.connect();
@@ -739,7 +677,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       case 'reset': {
         const ok = await ctx.confirm({ title: t('atFlow.reset'), body: `<p>${escapeHtml(t('atFlow.resetConfirm'))}</p>` });
         if (!ok) return;
-        coachReset();
         mem.run = null;
         mem.src = null;
         mem.rounds = [];
@@ -749,7 +686,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         mem.bind = emptyBind();
         mem.restored = false;
         autoBackupTried = false;
-        st = { ...initialState(), parts: st.parts.style || st.parts.frameIn ? st.parts : emptyParts(), beep: st.beep, method: st.method };
+        st = { ...initialState(), parts: st.parts.style || st.parts.frameIn ? st.parts : emptyParts(), method: st.method };
         save();
         return render();
       }
@@ -780,7 +717,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       case 'method': {
         if (arg !== 'chirp' && arg !== 'sticks') return;
         if (arg === 'chirp' && readFacts(ctx).hasChirp === false) return;
-        coachReset();
         mem.bind = emptyBind();
         set({ method: arg });
         return render();
@@ -800,35 +736,8 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         return fix('all');
       case 'erase':
         return erase();
-      case 'coach-toggle':
-        if (c.running) {
-          c.elapsed = c.base + (Date.now() - c.startedAt) / 1000;
-          c.base = c.elapsed;
-          c.running = false;
-          stopTimer();
-        } else {
-          c.startedAt = Date.now();
-          c.running = true;
-          if (lastIndex < 0) beep();
-          startTimer();
-        }
-        lastIndex = -1;
-        return tick();
-      case 'coach-prev': {
-        const sc = script();
-        let i = coachAt(sc, c.elapsed, c.skipFlips).index - 1;
-        while (c.skipFlips && sc[i]?.optional && i > 0) i--;
-        return coachJump(i);
-      }
-      case 'coach-next': {
-        const sc = script();
-        let i = coachAt(sc, c.elapsed, c.skipFlips).index + 1;
-        while (c.skipFlips && sc[i]?.optional && i < sc.length - 1) i++;
-        return coachJump(i);
-      }
-      case 'coach-reset':
-        coachReset();
-        return render();
+      case 'print':
+        return window.print();
       case 'pick':
         return root.querySelector<HTMLInputElement>('[data-file]')?.click();
       case 'sample':
@@ -836,9 +745,10 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       case 'expert-apply':
         return applyExpert();
       case 'copy-basic':
+      case 'copy-tune':
       case 'copy-sel': {
         if (!mem.run) return;
-        const cmds = name === 'copy-basic' ? basicPlan(mem.run.res).commands : selectedCommands(applyUnits(mem.run.res, mem.ui.form), mem.ui.selected);
+        const cmds = name === 'copy-tune' ? (tuneOf(model())?.commands ?? []) : name === 'copy-basic' ? basicPlan(mem.run.res).commands : selectedCommands(applyUnits(mem.run.res, mem.ui.form), mem.ui.selected);
         if (!cmds.length) return;
         const ok = await copyText(cmds.join('\n'));
         return ctx.toast(ok ? t('atFlow.propose.copied') : t('atFlow.propose.copyFail'), ok ? 'ok' : 'error');
@@ -856,7 +766,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       case 'ai-review':
         return askReview();
       case 'fly-again':
-        coachReset();
         return goTo('flight');
       case 'tab':
         mem.ui.tab = arg as ExpertTab;
@@ -933,13 +842,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     } else if (inp.dataset.tick && inp.dataset.tick in st.ticks) {
       set({ ticks: { ...st.ticks, [inp.dataset.tick]: inp.checked } });
       render();
-    } else if (inp.dataset.opt === 'beep') {
-      set({ beep: inp.checked });
-    } else if (inp.dataset.opt === 'skipFlips') {
-      mem.coach.skipFlips = inp.checked;
-      lastIndex = -1;
-      tick();
-      render();
     } else if (inp.dataset.sel !== undefined) {
       const id = inp.dataset.sel;
       const s = new Set(mem.ui.selected);
@@ -1007,7 +909,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   }
   ensureModes();
   render();
-  if (mem.coach.running) startTimer();
   const handed = takePendingLog();
   if (handed) void loadFile(handed);
 
@@ -1015,12 +916,10 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     disposed = true;
     if (live === render) live = null;
     clearInterval(rcTimer);
-    stopTimer(); // the coach clock keeps its start time, so it continues when the tab opens again
     offState();
     offBf();
     offAi();
     window.removeEventListener('resize', onResize);
-    void audio?.close().catch(() => undefined);
     root.remove();
   };
 };

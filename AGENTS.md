@@ -10,7 +10,7 @@ WorkspaceFPV is a public, free, hobby project that makes our work in the FPV hob
 ## Rules that always apply
 
 1. **Public repo, changes only through pull requests.** Outside contributors work from forks; the maintainer (@0nskal) reviews and merges. `main` is protected: PR + code owner approval + checks `build`, `title`, `screenshots`. The maintainer may push release commits directly.
-2. **Same model as [noyex/burn](https://github.com/noyex/burn):** every visible change needs **screenshots** in the PR description (before and after when changing something existing). Not visible → write "No UI change". Details: [CONTRIBUTING.md](CONTRIBUTING.md).
+2. **Screenshots for every visible change.** A PR that changes anything you can see in the app or on the site shows it in the description: a screenshot or short video, before and after when the thing already existed. A change nobody can see gets the line "No UI change". Details: [CONTRIBUTING.md](CONTRIBUTING.md).
 3. **PR title = Conventional Commits** in English (`feat: …`, `fix: …`, `docs: …`). Description in English and Polish. Use `.github/pull_request_template.md`.
 4. **PR screenshots live on the orphan branch `pr-screenshots`** (folder per PR), linked by raw URL, never committed to `main`.
 5. **Releases:** bump version in `package.json`, update `CHANGELOG.md` (English first, Polish below), tag `vX.Y.Z`; the Release workflow builds `WorkspaceFPV-Setup.exe` and `latest.yml` for in-app updates; deploy the site (`workspacefpv.pages.dev`) after the build. Release only when the maintainer asks.
@@ -22,4 +22,4 @@ WorkspaceFPV is a public, free, hobby project that makes our work in the FPV hob
 
 ## Ustalenia po polsku (skrót)
 
-Repo publiczne; zmiany tylko przez PR z forka ze zrzutami ekranu (jak w Burn); tytuł PR w formacie Conventional Commits; zrzuty trzymamy na gałęzi `pr-screenshots`; przed PR `typecheck` + `build` + `test`; teksty w dwóch językach; bezpieczeństwo kontrolera (brak zapisu bez akcji użytkownika, ESC tylko odczyt poza kierunkiem silnika przez DShot z potwierdzeniem); żadnych sekretów ani danych osobistych w repo; wydanie tylko na prośbę opiekuna.
+Repo publiczne; zmiany tylko przez PR z forka; widoczna zmiana = zrzuty ekranu w opisie (przed i po), niewidoczna = „No UI change”; tytuł PR w formacie Conventional Commits; zrzuty trzymamy na gałęzi `pr-screenshots`; przed PR `typecheck` + `build` + `test`; teksty w dwóch językach; bezpieczeństwo kontrolera (brak zapisu bez akcji użytkownika, ESC tylko odczyt poza kierunkiem silnika przez DShot z potwierdzeniem); żadnych sekretów ani danych osobistych w repo; wydanie tylko na prośbę opiekuna.

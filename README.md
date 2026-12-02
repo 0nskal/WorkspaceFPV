@@ -5,8 +5,8 @@
 <h1 align="center">WorkspaceFPV</h1>
 
 <p align="center">
-  <b>Plug in your quad. Know what's wrong. Fix it.</b><br>
-  A free, open-source Betaflight app with an AI assistant, made by FPV pilots for FPV pilots.
+  <b>A free Betaflight configurator with an AI assistant.</b><br>
+  Reads your quad over USB, shows what is wrong in plain words and fixes it after your OK. Runs on Windows and in Chrome or Edge.
 </p>
 
 <p align="center">
@@ -30,16 +30,27 @@
   <img src="docs/screenshots/home.png" alt="WorkspaceFPV home screen: the quad with live data next to each part and the problems found, with Fix buttons" width="880">
 </p>
 
-<p align="center"><b>English</b> · <a href="#polski">Polski</a> · <a href="CHANGELOG.md">Changelog</a></p>
+<p align="center"><b>English</b> · <a href="README.pl.md">Polski</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/0nskal/WorkspaceFPV/issues">Report an issue</a></p>
+
+**WorkspaceFPV 1.3.0** · [Release notes](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.3.0)
 
 > Formerly **Rotorlab**. Installs of Rotorlab 0.2.0 update to WorkspaceFPV from **Settings → Updates** and keep their settings.
+
+## Latest update · 1.3.0
+
+- Fuller beginner menu: Drone settings (Ports, Configuration, GPS, Flight modes, OSD) and Tools (ELRS, official configurators, USB drivers).
+- GPS tab with a real map: satellite or road, home point, the drone with its heading.
+- OSD layout over a camera image, in PAL/NTSC 4:3 or HD 16:9 proportions.
+- Radio with moving sticks in Receiver, drone render with motor numbers and spin arrows in Motors.
+
+[All changes](CHANGELOG.md)
 
 ## What it does
 
 |  |  |
 | --- | --- |
 | **Diagnoses in a minute** | Reads the whole configuration over MSP on connect and checks it against rules (ESC protocol, bidirectional DShot, voltage per cell, arming flags). Problems show on the drone picture in plain words, with a **Fix** button that changes the setting for you, after a backup and a confirmation. |
-| **Made for beginners, complete for experts** | *Basic* shows only what it takes to get a quad flying, with a lightbulb explaining every setting. *Expert* gives you every tab and option, like Betaflight Configurator. Switch in the top bar. |
+| **Two modes** | *Basic* shows only what it takes to get a quad flying, with a lightbulb explaining every setting. *Expert* gives you every tab and option, like Betaflight Configurator. Switch in the top bar. |
 | **Every Betaflight tab** | Setup, Ports, Configuration, Power, Receiver, Modes, PID Tuning, Motors, OSD, GPS, Sensors, Failsafe, Blackbox and CLI. Read on connect, saved over MSP. |
 | **AI assistant** | Answers in a few sentences, proposes CLI commands and jumps to the field it means. Draw a box around any part of the window with the scissors button and ask about exactly that. |
 | **PID Autotune from a log** | Open a `.bbl` or a CSV: gyro spectrum, step response with overshoot, current and suggested PIDs, one click to carry them over. |
@@ -182,132 +193,6 @@ Release: bump `version` in `package.json`, add an entry to `CHANGELOG.md`, commi
 
 WorkspaceFPV is a hobby project and the repository is public. You can't push to it directly: **every change comes as a pull request from your fork, with screenshots of what changed** (before and after when you change something that exists). The PR template, the automatic checks (title, screenshots, build, tests) and the safety rules for code that talks to a flight controller are in [CONTRIBUTING.md](CONTRIBUTING.md). Bugs and ideas: open an [issue](https://github.com/0nskal/WorkspaceFPV/issues).
 
-Older README versions and screenshots are kept in [docs/archive](docs/archive).
-
 ## License
-
-[MIT](LICENSE)
-
----
-
-## Polski
-
-<p align="center"><a href="#workspacefpv">English</a> · <b>Polski</b> · <a href="CHANGELOG.md">Historia zmian</a></p>
-
-> Wcześniej **Rotorlab**. Instalacje Rotorlab 0.2.0 zaktualizują się do WorkspaceFPV z **Ustawienia → Aktualizacje** i zachowają ustawienia.
-
-### Co robi
-
-|  |  |
-| --- | --- |
-| **Diagnoza w minutę** | Po połączeniu czyta całą konfigurację przez MSP i sprawdza ją regułami (protokół ESC, bidirectional DShot, napięcie na celę, flagi blokady uzbrojenia). Problemy widać na rysunku drona, opisane prostymi słowami, z przyciskiem **Napraw**, który zmienia ustawienie za Ciebie, po kopii zapasowej i potwierdzeniu. |
-| **Dla początkujących, kompletne dla ekspertów** | Tryb *podstawowy* pokazuje tylko to, co potrzebne, żeby dron poleciał, a żarówka przy każdym ustawieniu je tłumaczy. Tryb *ekspert* daje wszystkie zakładki i opcje, jak Betaflight Configurator. Przełącznik na górnym pasku. |
-| **Wszystkie zakładki Betaflight** | Setup, Porty, Konfiguracja, Zasilanie, Odbiornik, Tryby, Strojenie PID, Silniki, OSD, GPS, Czujniki, Failsafe, Blackbox i CLI. Czytane przy połączeniu, zapisywane przez MSP. |
-| **Asystent AI** | Odpowiada w kilku zdaniach, proponuje komendy CLI i przenosi do pola, o które chodzi. Przyciskiem z nożyczkami zaznaczasz prostokątem dowolny fragment okna i pytasz dokładnie o niego. |
-| **Autotune PID z logu** | Otwórz `.bbl` albo CSV: widmo gyro, step response z overshootem, PID obecne i sugerowane, jedno kliknięcie przenosi je dalej. |
-| **Informacje o ESC i ELRS** | Firmware i ustawienia każdego ESC przez 4-way (tylko odczyt), wersja odbiornika ELRS przez CRSF, checklista aktualizacji. |
-| **Tryb demo** | Symulowany kontroler lotu, żeby przeklikać każdą zakładkę bez drona. |
-
-### Zrzuty ekranu
-
-Zrzuty są wyżej, w sekcji [Screenshots](#screenshots): Radio, OSD i Strojenie PID.
-
-### Asystent AI: wybierz dostawcę
-
-Wybierasz w **Ustawienia → Asystent AI**. Nie musisz płacić za Anthropic API, a bez żadnego dostawcy działają same reguły.
-
-| Dostawca | Koszt | Uwagi |
-| --- | --- | --- |
-| **Claude Code** (aplikacja desktopowa) | Limity Twojego planu | Korzysta z Claude Code, który masz zainstalowany i zalogowany. Bez klucza w aplikacji. Działa bez narzędzi w pustym folderze tymczasowym. |
-| **Google Gemini** | Darmowy poziom | Klucz z [aistudio.google.com/apikey](https://aistudio.google.com/apikey). Obowiązują limity zapytań, a Google może używać promptów z darmowego poziomu do ulepszania swoich produktów. |
-| **Ollama** (model lokalny) | Za darmo, offline | Np. `qwen3:8b` albo `llama3.1:8b`. W przeglądarce ustaw `OLLAMA_ORIGINS` dla tej strony (Ustawienia podpowiadają jak); aplikacja desktopowa nie wymaga konfiguracji. |
-| **Anthropic API** | Płatne za użycie | Własny klucz. |
-
-W czacie widać, który dostawca napisał odpowiedź.
-
-### Instalacja
-
-**Windows:** pobierz [`WorkspaceFPV-Setup.exe`](https://github.com/0nskal/WorkspaceFPV/releases/latest/download/WorkspaceFPV-Setup.exe) i uruchom. Appka nie jest podpisana certyfikatem, więc SmartScreen może ostrzec: **Więcej informacji → Uruchom mimo to**.
-
-**Przeglądarka:** otwórz [workspacefpv.pages.dev/app](https://workspacefpv.pages.dev/app/) w **Chrome lub Edge 89+** (WebSerial). Firefox i Safari nie obsługują portu szeregowego.
-
-Potrzebujesz kabla USB z danymi i Betaflight 4.3+ na kontrolerze lotu.
-
-**Pierwsze uruchomienie:**
-
-1. Zamknij Betaflight Configurator (zajmuje port) i zdejmij śmigła.
-2. Podłącz kontroler lotu i kliknij **Połącz**. Nie masz drona pod ręką? Wybierz **Tryb demo**.
-3. Opcjonalnie wybierz dostawcę AI w **Ustawieniach**. Klucze zostają na Twoim urządzeniu, nie trafiają do repo ani na żaden serwer WorkspaceFPV.
-
-Wersja Windows aktualizuje się z poziomu appki (**Ustawienia → Aktualizacje**); wersja w przeglądarce po odświeżeniu strony.
-
-### Bezpieczeństwo i prywatność
-
-- Przed każdą zmianą przez CLI zapisuje się kopia `diff all`, pokazuje listę komend i czeka na potwierdzenie. Zmiany w zakładkach idą do FC dopiero po kliknięciu Zapisz i nigdy, gdy dron jest uzbrojony.
-- Po połączeniu uzbrajanie jest zablokowane (jak w Betaflight Configuratorze), blokada znika po rozłączeniu.
-- Test silników wymaga „Śmigła zdjęte”, ma przycisk STOP i zatrzymuje się po rozłączeniu albo zmianie zakładki. Kierunek pojedynczego silnika zmienia się tylko po jawnym kliknięciu, potwierdzeniu, z baterią, DShot i rozbrojonym dronem.
-- Dostęp do ESC jest tylko do odczytu, poza tym kierunkiem obrotów.
-- Klucze API zostają lokalnie i trafiają tylko do swojego dostawcy. Dane drona (konfiguracja, `diff all`, wynik reguł) idą do wybranego dostawcy tylko wtedy, gdy zadajesz pytanie asystentowi; przy Ollamie zostają na Twoim komputerze.
-
-> **Co sprawdzone na sprzęcie, a co nie.** Zakładki powstały na podstawie protokołu MSP z kodu Betaflight (4.5 i 2025.12) i są przetestowane na symulowanym FC oraz testami jednostkowymi. Zapis ustawień, pobieranie/kasowanie Blackboxa i tryb MSC, odczyt ESC przez 4-way i passthrough ELRS **nie były jeszcze testowane na prawdziwym kontrolerze lotu**. Zrób kopię `diff all` (jedno kliknięcie w zakładce CLI) i zdejmij śmigła.
-
-<details>
-<summary><b>Wszystkie zakładki w szczegółach</b></summary>
-
-- **Setup:** firmware i płytka, położenie na żywo, czujniki, blokady uzbrojenia, kalibracja, restart do DFU/MSC, reset.
-- **Porty:** funkcje UART i prędkości.
-- **Konfiguracja:** mikser, orientacja płytki, trym akcelerometru, pętla PID, funkcje, beepery, uzbrajanie, nazwy.
-- **Zasilanie:** napięcie i prąd na żywo, źródła i skale mierników, limity ogniw, kalkulator skali napięcia.
-- **Failsafe:** czas ochronny, procedura, wartości zastępcze kanałów.
-- **Odbiornik:** protokół, mapa kanałów, kanał RSSI, martwe strefy, RC smoothing, paski kanałów na żywo i jakość łącza ELRS.
-- **Tryby:** zakresy AUX dla każdego trybu z podglądem kanału i trybami, które FC zgłasza jako aktywne.
-- **Strojenie PID:** PID/D Max/feedforward per profil, rates dla wszystkich pięciu typów z krzywymi na żywo, krzywa gazu, filtry ze szkicem charakterystyki.
-- **Silniki:** protokół, bidirectional DShot, idle, liczba biegunów, kierunek, telemetria ESC na żywo (RPM, temperatura, napięcie, prąd), test silników z blokadą.
-- **OSD:** układ przeciąganiem per profil, ostrzeżenia, statystyki, jednostki i alarmy.
-- **GPS:** konfiguracja, tabela satelitów, prawdziwa mapa (kafelki Esri, bez klucza) z punktem domowym i dronem.
-- **Blackbox:** urządzenie, częstotliwość i tryb debug, zajętość flasha, pobieranie (szybkie ramki jumbo MSP), kasowanie, tryb pamięci masowej; pobrany log od razu otwiera się w Autotune.
-- **CLI:** terminal z historią i podpowiedziami, kopia `diff all`, wczytanie pliku diff.
-- **ESC:** ustawienia BLHeli_S, Bluejay i AM32; z BLHeli_32 tylko MCU, bo jego format jest zamknięty.
-- **Zgodność z firmware:** krzywe rates (Betaflight, RaceFlight, KISS, Actual, Quick), krzywa gazu, flagi uzbrojenia, beepery, funkcje i numery portów są sprawdzone z kodem Betaflight testami jednostkowymi.
-- **Angielski i polski:** język przełączysz w **Ustawieniach**, działa od razu.
-
-</details>
-
-<details>
-<summary><b>Jak to działa</b></summary>
-
-| Co | Skąd |
-| --- | --- |
-| Odczyt konfiguracji i dane na żywo | MSP v1/v2 przez WebSerial |
-| Zapis ustawień z zakładek | komendy MSP SET + zapis EEPROM |
-| Poprawki od AI, `diff all`, zakładka CLI | CLI Betaflight przez port szeregowy |
-| Firmware i ustawienia ESC | interfejs 4-way (tylko odczyt) |
-| Wersja odbiornika ELRS | CRSF przez `serialpassthrough` |
-| Diagnoza AI i propozycje komend | Claude Code CLI, Gemini (`@google/genai`), Ollama lub Claude API |
-| Autotune PID: widmo i step response | `.bbl` z FC albo CSV z `blackbox_decode` / Blackbox Explorera |
-
-Architektura warstwy Betaflight: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Wskazówki do asystenta: [docs/TIPS.md](docs/TIPS.md).
-
-</details>
-
-### Rozwój
-
-Polecenia (`npm install`, `npm run dev`, `npm run dev:electron`, `npm run build`, `npm test`, `npm run dist:win`), dodawanie zakładek, testy, deploy strony i proces wydań opisuje sekcja [Development](#development) powyżej. Tryb demo: `http://localhost:5173/?demo=1`. Cały tekst interfejsu siedzi w `app/src/i18n/en.ts` i `pl.ts` (`pl.ts` musi spełniać typ z `en.ts`).
-
-### Roadmap
-
-- Testy zakładek Betaflight na kolejnych kontrolerach lotu
-- Zakładka Adjustments
-- Kolejność silników (komendy DShot)
-- Wgrywanie firmware Betaflight (DFU) i ELRS z poziomu appki
-- macOS i Linux
-
-### Współpraca
-
-WorkspaceFPV to projekt hobbystyczny, a repozytorium jest publiczne. Nie można pushować do niego bezpośrednio: **każda zmiana przychodzi jako pull request z Twojego forka, ze zrzutami ekranu tego, co się zmieniło** (przed i po, gdy zmieniasz coś istniejącego). Szablon PR, automatyczne sprawdzenia (tytuł, zrzuty, build, testy) i zasady bezpieczeństwa dla kodu rozmawiającego z kontrolerem lotu opisuje [CONTRIBUTING.md](CONTRIBUTING.md). Błędy i pomysły: otwórz [issue](https://github.com/0nskal/WorkspaceFPV/issues).
-
-Starsze wersje README i zrzuty ekranu są w [docs/archive](docs/archive).
-
-### Licencja
 
 [MIT](LICENSE)

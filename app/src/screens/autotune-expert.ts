@@ -56,7 +56,7 @@ function adviceList(list: Advice[], units: ApplyUnit[], vm: ViewModel, empty: st
 
 function overview(vm: ViewModel, r: AutotuneResult, units: ApplyUnit[]): string {
   const vs = verdicts(r);
-  const lights = `<ul class="ax-lights">${AREAS.map((id) => {
+  const lights = `<ul class="ax-lights">${AREAS.filter((id) => !(id === 'feel' && vm.chirpLog)).map((id) => {
     const v = vs.find((x) => x.id === id)!;
     return `<li class="bz-light ${v.light}"><span class="bz-dot" aria-hidden="true"></span><div><b>${t(k(`atFlow.basic.areas.${id}`))}</b><span class="bz-word">${t(k(`atFlow.basic.light.${v.light}`))}</span><p>${escapeHtml(t(k(`atFlow.basic.v.${id}.${v.code}`), v.params))}</p></div></li>`;
   }).join('')}</ul>`;
@@ -431,7 +431,7 @@ export function expertApplyBlock(vm: ViewModel, n: number): string | null {
   return null;
 }
 
-export function expertWorkspace(vm: ViewModel): string {
+export function expertWorkspace(vm: ViewModel, o: { bar?: boolean } = {}): string {
   if (vm.busy) return busyBlock(vm.busy);
   if (!vm.run) return dropBlock(vm);
   const run = vm.run;
@@ -491,5 +491,5 @@ export function expertWorkspace(vm: ViewModel): string {
       ${block && block !== 'none' ? `<span class="pw-why">${t(k(`atFlow.expert.block.${block}`))}</span>` : ''}
       <details class="ax-cli"><summary class="mono">${t('atFlow.expert.cliPreview', { n: cmds.length })}</summary><div class="at-cmd mono">${cmds.length ? cmds.map((c) => `<div>${escapeHtml(c)}</div>`).join('') : `<div class="dim">${t('atFlow.propose.nothing')}</div>`}</div></details>
     </div>`;
-  return `${bar}${nav}<div class="ax-body" role="tabpanel">${body}</div>${apply}`;
+  return `${bar}${nav}<div class="ax-body" role="tabpanel">${body}</div>${o.bar === false ? '' : apply}`;
 }

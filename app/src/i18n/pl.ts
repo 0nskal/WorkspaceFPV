@@ -18,6 +18,7 @@ import { plBfBlackbox } from './pl/blackbox';
 import { plBfCli } from './pl/cli';
 import { plBfOsd } from './pl/osd';
 import { plAtFlow } from './pl/autotune-flow';
+import { plAtUx } from './pl/autotune-ux';
 import { plAutotune2 } from './pl/autotune2';
 import { plAiProviders } from './pl/ai-providers';
 import { plMode, plNav, plSnip, plTipsUi } from './pl/ui-modes';
@@ -437,6 +438,7 @@ export const pl: Dict = {
   bfCli: plBfCli,
   bfOsd: plBfOsd,
   atFlow: plAtFlow,
+  atUx: plAtUx,
   autotune2: plAutotune2,
   aiProviders: plAiProviders,
   mode: plMode,

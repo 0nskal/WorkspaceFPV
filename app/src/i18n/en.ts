@@ -23,6 +23,7 @@ import { enBfBlackbox } from './en/blackbox';
 import { enBfCli } from './en/cli';
 import { enBfOsd } from './en/osd';
 import { enAtFlow } from './en/autotune-flow';
+import { enAtUx } from './en/autotune-ux';
 import { enAutotune2 } from './en/autotune2';
 import { enAiProviders } from './en/ai-providers';
 import { enMode, enNav, enSnip, enTipsUi } from './en/ui-modes';
@@ -447,6 +448,7 @@ export const en = {
   bfCli: enBfCli,
   bfOsd: enBfOsd,
   atFlow: enAtFlow,
+  atUx: enAtUx,
   autotune2: enAutotune2,
   aiProviders: enAiProviders,
   mode: enMode,

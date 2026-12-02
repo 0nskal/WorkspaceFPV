@@ -103,3 +103,53 @@ export function startOf(steps: FlightStep[], index: number, skipOptional = false
   }
   return t;
 }
+
+/** One block of the compact flight plan: a few phases instead of every single card. */
+export interface Phase {
+  /** atUx.phase.<id>. */
+  id: 'takeoff' | 'passes' | 'hover' | 'roll' | 'pitch' | 'yaw' | 'mix' | 'repeat' | 'land';
+  /** First and last step index (inclusive) of the phase in the script. */
+  from: number;
+  to: number;
+  /** Timed seconds of the phase. */
+  seconds: number;
+  optional: boolean;
+}
+
+const PHASE_OF: Partial<Record<StepKind, Phase['id']>> = {
+  chirpTakeoff: 'takeoff',
+  chirpThrottle: 'passes',
+  chirpHover: 'passes',
+  chirpRoll: 'roll',
+  chirpPitch: 'pitch',
+  chirpYaw: 'yaw',
+  chirpLand: 'land',
+  hover: 'hover',
+  roll: 'roll',
+  pitch: 'pitch',
+  yaw: 'yaw',
+  throttle: 'mix',
+  flips: 'mix',
+  propwash: 'mix',
+  land: 'land',
+};
+
+/**
+ * Groups a script into 3-7 phases for the plan strip. A "switch off" pause belongs to the axis before it; the optional
+ * second chirp series becomes one "repeat" phase.
+ */
+export function phasesOf(steps: FlightStep[]): Phase[] {
+  const out: Phase[] = [];
+  steps.forEach((s, i) => {
+    const prev = out[out.length - 1];
+    const id: Phase['id'] = s.optional && s.id.startsWith('chirp') ? 'repeat' : s.id === 'chirpOff' ? (prev?.id ?? 'takeoff') : (PHASE_OF[s.id] ?? 'mix');
+    if (prev && prev.id === id) {
+      prev.to = i;
+      prev.seconds += s.seconds;
+    } else out.push({ id, from: i, to: i, seconds: s.seconds, optional: !!s.optional });
+  });
+  return out;
+}
+
+/** Index of the phase that holds step `index`. */
+export const phaseIndexOf = (phases: Phase[], index: number): number => Math.max(0, phases.findIndex((p) => index >= p.from && index <= p.to));

@@ -32,16 +32,15 @@
 
 <p align="center"><b>English</b> · <a href="README.pl.md">Polski</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/0nskal/WorkspaceFPV/issues">Report an issue</a></p>
 
-**WorkspaceFPV 1.3.0** · [Release notes](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.3.0)
+**WorkspaceFPV 1.4.0** · [Release notes](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.4.0)
 
 > Formerly **Rotorlab**. Installs of Rotorlab 0.2.0 update to WorkspaceFPV from **Settings → Updates** and keep their settings.
 
-## Latest update · 1.3.0
+## Latest update · 1.4.0
 
-- Fuller beginner menu: Drone settings (Ports, Configuration, GPS, Flight modes, OSD) and Tools (ELRS, official configurators, USB drivers).
-- GPS tab with a real map: satellite or road, home point, the drone with its heading.
-- OSD layout over a camera image, in PAL/NTSC 4:3 or HD 16:9 proportions.
-- Radio with moving sticks in Receiver, drone render with motor numbers and spin arrows in Motors.
+- Drawings that explain the settings in Power, Modes, Configuration, Ports, PID Tuning, Failsafe and ELRS, following the values you type.
+- Autotune with a guided chirp test: the app prepares the drone, assigns the CHIRP switch and restores the test settings afterwards.
+- A simpler Autotune tab: four steps, a safety checklist and a plain verdict per axis.
 
 [All changes](CHANGELOG.md)
 

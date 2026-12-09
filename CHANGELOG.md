@@ -2,6 +2,12 @@
 
 English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 
+## 1.4.0 – 2026-12-09
+
+- **Pictures that explain the settings.** Seven tabs get a drawing at the top. Power shows a LiPo cell scale with your min, warning and max voltage and the live cell voltage. Modes shows Angle, Horizon, Acro and Turtle. Configuration shows props-in vs props-out and the arming angle. Ports shows how TX and RX cross over. PID Tuning shows what P, I, D and F do to the response, plus roll, pitch and yaw. Failsafe shows what stage 2 does with the procedure you picked. ELRS shows the radio and receiver with both versions and the signal. The drawings follow your values as you type.
+- **Autotune with a chirp test.** On firmware with the CHIRP mode the app prepares the drone (debug mode, logging, feedforward and D-Max for the test), assigns the CHIRP switch when you flip it on the radio, and guides the flight axis by axis. Afterwards one button applies the result and puts feedforward, D-Max and debug mode back. Nothing is written without a click, and never while armed.
+- **A simpler Autotune tab:** four steps (Prepare, Fly, Load log, Result) instead of six, a safety checklist before the flight, the log read straight from the drone's flash, and a plain verdict per axis before the detailed charts.
+
 ## 1.3.0 – 2026-11-24
 
 - **More in the beginner menu.** Under Drone, Radio and Motors there are now *Drone settings* (Ports, Configuration, GPS, Flight modes, OSD) and *Tools* (ELRS, the official configurators and the USB drivers).
@@ -121,12 +127,15 @@ English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 
 # Historia zmian
 
-## Niewydane
+## 1.4.0 – 2026-12-09
 
-- **Dostawcy AI.** Asystent nie wymaga już płatnego Anthropic API. Wybierasz w Ustawienia → Asystent AI: **Claude Code** (Twój zainstalowany i zalogowany CLI, tylko aplikacja desktopowa, liczy się do limitów planu), **Google Gemini** (darmowy klucz API, domyślny model gemini-2.5-flash), **Model lokalny (Ollama)** (lista modeli z `/api/tags`) albo **Anthropic API** jak dotąd. Każda karta pokazuje status i przycisk Test; w czacie widać, kto odpowiedział. W aplikacji desktopowej domyślnie działa Claude Code, gdy jest wykryty i nie ma klucza Anthropic.
+- **Rysunki, które tłumaczą ustawienia.** Siedem zakładek dostało rysunek u góry. Zasilanie pokazuje skalę napięcia celi LiPo z progami min, ostrzeżenie i maks oraz bieżącym napięciem. Tryby pokazują Angle, Horizon, Acro i Turtle. Konfiguracja pokazuje props-in i props-out oraz kąt uzbrojenia. Porty pokazują, jak TX i RX łączą się na krzyż. Strojenie PID pokazuje, co P, I, D i F robią z reakcją drona, do tego roll, pitch i yaw. Failsafe pokazuje, co robi etap 2 przy wybranej procedurze. ELRS pokazuje aparaturę i odbiornik z obiema wersjami i sygnałem. Rysunki zmieniają się razem z wpisywanymi wartościami.
+- **Autotune z testem chirp.** Na firmware z trybem CHIRP aplikacja przygotowuje drona (tryb debug, logowanie, feedforward i D-Max na czas testu), przypisuje przełącznik CHIRP, gdy przestawisz go na aparaturze, i prowadzi lot oś po osi. Potem jeden przycisk zapisuje wynik i przywraca feedforward, D-Max i tryb debug. Nic nie jest zapisywane bez kliknięcia ani przy uzbrojonym dronie.
+- **Prostsza zakładka Autotune:** cztery kroki (Przygotuj, Leć, Wczytaj log, Wynik) zamiast sześciu, lista bezpieczeństwa przed lotem, log pobierany prosto z flasha drona i prosty werdykt dla każdej osi przed szczegółowymi wykresami.
 
 ## 1.3.0 – 2026-11-24
 
+- **Dostawcy AI.** Asystent nie wymaga już płatnego Anthropic API. Wybierasz w Ustawienia → Asystent AI: **Claude Code** (Twój zainstalowany i zalogowany CLI, tylko aplikacja desktopowa, liczy się do limitów planu), **Google Gemini** (darmowy klucz API, domyślny model gemini-2.5-flash), **Model lokalny (Ollama)** (lista modeli z `/api/tags`) albo **Anthropic API** jak dotąd. Każda karta pokazuje status i przycisk Test; w czacie widać, kto odpowiedział. W aplikacji desktopowej domyślnie działa Claude Code, gdy jest wykryty i nie ma klucza Anthropic.
 - **Więcej w menu dla początkujących.** Pod Dron, Aparatura i Silniki są teraz *Ustawienia drona* (Porty, Konfiguracja, GPS, Tryby lotu, OSD) i *Narzędzia* (ELRS, oficjalne konfiguratory i sterowniki USB).
 - **GPS: prawdziwa mapa.** Satelita, satelita z nazwami albo mapa drogowa, zoom i pełny ekran. Widać punkt domowy i drona z kierunkiem lotu, a mapa podąża za dronem. Kafelki pochodzą z Esri (bez klucza i ciasteczek) i potrzebują internetu.
 - **OSD: obraz z kamery pod układem** i właściwe proporcje: PAL i NTSC jako 4:3, HD jako 16:9, jeden znak na pole siatki. Elementy wyglądają jak w goglach: białe z czarną obwódką.

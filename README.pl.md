@@ -25,16 +25,15 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Polski</b> · <a href="CHANGELOG.md">Historia zmian</a> · <a href="https://github.com/0nskal/WorkspaceFPV/issues">Zgłoś błąd</a></p>
 
-**WorkspaceFPV 1.3.0** · [Opis wydania](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.3.0)
+**WorkspaceFPV 1.4.0** · [Opis wydania](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.4.0)
 
 > Wcześniej **Rotorlab**. Instalacje Rotorlab 0.2.0 zaktualizują się do WorkspaceFPV z **Ustawienia → Aktualizacje** i zachowają ustawienia.
 
-## Ostatnia aktualizacja · 1.3.0
+## Ostatnia aktualizacja · 1.4.0
 
-- Pełniejsze menu dla początkujących: Ustawienia drona (Porty, Konfiguracja, GPS, Tryby lotu, OSD) i Narzędzia (ELRS, oficjalne konfiguratory, sterowniki USB).
-- Zakładka GPS z prawdziwą mapą: satelitarną albo drogową, punkt domowy i dron z kierunkiem lotu.
-- Układ OSD na obrazie z kamery, w proporcjach PAL/NTSC 4:3 albo HD 16:9.
-- Radio z ruchomymi drążkami w Odbiorniku, render drona z numerami silników i strzałkami obrotów w Silnikach.
+- Rysunki, które tłumaczą ustawienia w Zasilaniu, Trybach, Konfiguracji, Portach, Strojeniu PID, Failsafe i ELRS i zmieniają się razem z wpisywanymi wartościami.
+- Autotune z prowadzonym testem chirp: aplikacja przygotowuje drona, przypisuje przełącznik CHIRP i po teście przywraca ustawienia.
+- Prostsza zakładka Autotune: cztery kroki, lista bezpieczeństwa i prosty werdykt dla każdej osi.
 
 [Wszystkie zmiany](CHANGELOG.md)
 

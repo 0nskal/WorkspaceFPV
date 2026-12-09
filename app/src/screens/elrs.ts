@@ -13,6 +13,7 @@ import { escapeHtml } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { t } from '../i18n';
 import { intro, tip, type TipKey } from '../ui/tip';
+import { elrsHeroHtml } from '../ui/learn-art';
 import { CONFIGURATOR_URL, FLASHER_URL, compat, loadLocal, providerLabel, saveLocal, type ElrsLocal, type Method, type Region } from './elrs-data';
 import './elrs.css';
 
@@ -135,7 +136,12 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     const focus = document.activeElement as HTMLElement | null;
     const focusName = focus && body.contains(focus) ? focus.getAttribute('name') : null;
     const pos = focus instanceof HTMLInputElement && focusName === 'tx' ? focus.selectionStart : null;
-    body.innerHTML = `<div class="elrs-intro" data-only="basic">${intro('tips.elrs.intro')}</div><div class="v1-cols elrs-cols"><div class="elrs-col">${receiverPanel()}</div><div class="elrs-col">${checklistPanel()}${toolsPanel()}</div></div>`;
+    const rx = rxVersion();
+    const c = compat(rx, local.txVersion);
+    const s = ctx.state.get();
+    const rssi = s.telemetry ? `${rssiPct(s.telemetry.rssi)}%` : '—';
+    const hero = elrsHeroHtml({ tx: local.txVersion.trim(), rx, rssi, compat: c.kind === 'ok' ? 'ok' : c.kind === 'warn' ? 'warn' : 'unknown' });
+    body.innerHTML = `<div class="elrs-intro" data-only="basic">${intro('tips.elrs.intro')}</div>${hero}<div class="v1-cols elrs-cols"><div class="elrs-col">${receiverPanel()}</div><div class="elrs-col">${checklistPanel()}${toolsPanel()}</div></div>`;
     if (focusName) {
       const n = body.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${focusName}"]`);
       n?.focus();

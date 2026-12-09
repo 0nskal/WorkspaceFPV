@@ -13,6 +13,7 @@ import type { Values } from '../bf/fieldtable';
 import { escapeHtml } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { intro, tip, tipText, type TipKey } from '../ui/tip';
+import { pidGuideHtml } from '../ui/learn-art';
 import { t, type Key } from '../i18n';
 import './bf-tuning.css';
 import { barHtml, bindForm, cellHtml, disconnectedHtml, errMsg, errorHtml, Form, noticeHtml, panelHtml, rowHtml, updateBar, type FieldSpec } from './bf-tuning-ui';
@@ -330,7 +331,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         </div>
       </div>`
       : noticeHtml('warn', t('bfTuning.common.advUnsupported'));
-    return `${intro('tips.tuning.intro')}${autotuneBanner()}${table}${cols}`;
+    return `${intro('tips.tuning.intro')}${pidGuideHtml()}${autotuneBanner()}${table}${cols}`;
   }
 
   const maxCell = (a: number) => `<span class="tn-max mono" data-max="${a}">${maxRatesOf(form.cur.rc ?? {})[a]}<small>°/s</small></span>`;

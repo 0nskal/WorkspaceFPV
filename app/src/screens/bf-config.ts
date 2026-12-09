@@ -8,6 +8,7 @@ import type { ScreenMount } from '../context';
 import { t, type Key } from '../i18n';
 import { protocolName } from '../fc/state';
 import { intro } from '../ui/tip';
+import { configVisualsHtml } from '../ui/learn-art';
 import { escapeHtml } from '../ui/dom';
 
 /** Features shown here (receiver features belong to the Receiver tab). Order = display order. */
@@ -190,7 +191,29 @@ const beepHtml = () =>
     <div class="cfg-beep-a">${(['important', 'all', 'lost'] as const).map((k) => `<button type="button" class="btn ghost" data-beep="${k}">${escapeHtml(t(`simple.config.beep_${k}`))}</button>`).join('')}</div></section>`;
 
 export const mount: ScreenMount = (el, ctx) => {
-  const off = mountFormTab(el, ctx, { ...spec, title: t(K('title')), top: () => intro('tips.config.intro') + beepHtml() });
+  const off = mountFormTab(el, ctx, {
+    ...spec,
+    title: t(K('title')),
+    top: (_bf, draft) => intro('tips.config.intro') + configVisualsHtml(!!draft.reversed, Number(draft.smallAngle ?? 25)) + beepHtml(),
+    live(root, _c, api) {
+      const refresh = () => {
+        const slot = root.querySelector('[data-cfg-visuals]');
+        if (!slot) return;
+        const dr = api.draft();
+        slot.outerHTML = configVisualsHtml(!!dr.reversed, Number(dr.smallAngle ?? 25));
+      };
+      const onEvt = (e: Event) => {
+        const k = (e.target as HTMLElement).dataset?.k;
+        if (k === 'reversed' || k === 'smallAngle') refresh();
+      };
+      root.addEventListener('input', onEvt);
+      root.addEventListener('change', onEvt);
+      return () => {
+        root.removeEventListener('input', onEvt);
+        root.removeEventListener('change', onEvt);
+      };
+    },
+  });
   const onBeep = (e: Event) => {
     const k = (e.target as Element).closest<HTMLElement>('[data-beep]')?.dataset.beep as keyof typeof BEEP_PRESETS | undefined;
     if (!k) return;

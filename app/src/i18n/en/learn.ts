@@ -81,7 +81,7 @@ export const enLearn = {
   ports: {
     title: 'UART wiring rule: TX goes to RX',
     desc: 'Every serial device (ELRS receiver, GPS, VTX) wires crossed to the flight controller: TX on one side connects to RX on the other.',
-    fc: 'Flight controller',
-    dev: 'Receiver / GPS',
+    blue: 'Blue: FC TX to receiver RX',
+    amber: 'Amber: FC RX to receiver TX',
   },
 };

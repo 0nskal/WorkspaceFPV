@@ -83,7 +83,7 @@ export const plLearn: typeof enLearn = {
   ports: {
     title: 'Zasada podłączania UART: TX do RX',
     desc: 'Każde urządzenie szeregowe (odbiornik ELRS, GPS, VTX) łączymy na krzyż: TX z jednej płytki idzie do RX w drugiej.',
-    fc: 'Kontroler lotu (FC)',
-    dev: 'Odbiornik / GPS',
+    blue: 'Niebieski: TX kontrolera do RX odbiornika',
+    amber: 'Pomarańczowy: RX kontrolera do TX odbiornika',
   },
 };

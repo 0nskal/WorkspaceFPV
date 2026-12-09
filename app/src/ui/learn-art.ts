@@ -3,6 +3,14 @@
  * Every SVG uses the 2.0 design tokens (--w-*) so it adapts automatically to Dark and Light themes.
  */
 import elrsImg from '../assets/img/elrs.webp';
+import lipoImg from '../assets/img/learn/lipo.webp';
+import modeAngleImg from '../assets/img/learn/mode-angle.webp';
+import modeHorizonImg from '../assets/img/learn/mode-horizon.webp';
+import modeAcroImg from '../assets/img/learn/mode-acro.webp';
+import modeTurtleImg from '../assets/img/learn/mode-turtle.webp';
+import propsInImg from '../assets/img/learn/props-in.webp';
+import propsOutImg from '../assets/img/learn/props-out.webp';
+import uartImg from '../assets/img/learn/uart.webp';
 import { escapeHtml } from './dom';
 import { fmtNum, t } from '../i18n';
 
@@ -18,6 +26,9 @@ function quadSide(x: number, y: number, rot = 0, cls = ''): string {
     <rect class="ln-q-cam" x="8" y="-3" width="5" height="5" rx="1"/>
   </g>`;
 }
+
+/** A generated render on the dark studio stage (stays dark in the light theme, like the other renders). */
+const stage = (src: string, cls = '') => `<div class="ln-stage${cls ? ` ${cls}` : ''}"><img src="${src}" alt="" decoding="async" draggable="false" /></div>`;
 
 /** Filled bow-tie: every tilt between -deg and +deg around the horizontal through cx,cy. */
 function tiltSector(cx: number, cy: number, r: number, deg: number): string {
@@ -182,41 +193,7 @@ export function pidGuideHtml(): string {
 /* ==========================================================================
  * 3. Flight Modes Visual Strip (Angle / Horizon / Acro / Turtle)
  * ========================================================================== */
-function modeSvg(kind: 'angle' | 'horizon' | 'acro' | 'turtle'): string {
-  const a = arrow();
-  const open = `<svg class="ln-mode-svg" viewBox="0 0 140 84" aria-hidden="true">${a.defs}`;
-  if (kind === 'angle') {
-    // tilt is capped: the quad leans at most to the edge of the green sector and comes back level
-    return `${open}
-      ${tiltSector(60, 46, 66, 30)}
-      <line class="ln-grid" x1="4" y1="46" x2="136" y2="46" stroke-dasharray="3 3"/>
-      ${quadSide(60, 46, -30)}
-      <path class="ln-ax ln-ax-ok" d="M104 16 C112 22, 116 32, 116 42" marker-end="${a.url}"/>
-    </svg>`;
-  }
-  if (kind === 'horizon') {
-    // levels like Angle near centre stick, a full stick still flips it
-    return `${open}
-      <line class="ln-grid" x1="10" y1="50" x2="130" y2="50" stroke-dasharray="3 3"/>
-      ${quadSide(40, 50, 0)}
-      <path class="ln-ax ln-ax-live" d="M100 62 A20 20 0 1 1 112 58" marker-end="${a.url}"/>
-    </svg>`;
-  }
-  if (kind === 'acro') {
-    // stick back to centre and it keeps the angle: same tilt along the whole path
-    return `${open}
-      ${quadSide(30, 60, 40, 'ghost')}
-      ${quadSide(64, 46, 40, 'ghost')}
-      ${quadSide(98, 32, 40)}
-      <line class="ln-ax ln-ax-live" x1="118" y1="28" x2="132" y2="22" marker-end="${a.url}"/>
-    </svg>`;
-  }
-  return `${open}
-    <line class="ln-grid" x1="10" y1="66" x2="130" y2="66"/>
-    ${quadSide(70, 57, 180, 'turtle')}
-    <path class="ln-ax ln-ax-warn" d="M44 50 C44 18, 96 18, 98 40" marker-end="${a.url}"/>
-  </svg>`;
-}
+const MODE_IMG = { angle: modeAngleImg, horizon: modeHorizonImg, acro: modeAcroImg, turtle: modeTurtleImg };
 
 export function modesGuideHtml(): string {
   const items: Array<{ id: 'angle' | 'horizon' | 'acro' | 'turtle'; title: string; desc: string }> = [
@@ -236,7 +213,7 @@ export function modesGuideHtml(): string {
       ${items
         .map(
           (m) => `<article class="ln-mini ln-mode-card">
-            ${modeSvg(m.id)}
+            ${stage(MODE_IMG[m.id])}
             <b>${escapeHtml(m.title)}</b>
             <p>${escapeHtml(m.desc)}</p>
           </article>`,
@@ -283,6 +260,8 @@ export function lipoGaugeHtml(s: LipoGaugeState): string {
       </div>
       <span class="ln-lipo-live mono" data-lipo="live">${escapeHtml(s.liveCell ? t('learn.power.liveCell', { v: fmtNum(s.liveCell, 2) }) : t('learn.power.usbOnly'))}</span>
     </header>
+    <div class="ln-lipo-body">
+    ${stage(lipoImg, 'ln-lipo-img')}
     <div class="ln-lipo-track-wrap">
       <div class="ln-lipo-marks">
         ${lipoMark('min', s.minCell, t('learn.power.minMark'))}
@@ -301,6 +280,7 @@ export function lipoGaugeHtml(s: LipoGaugeState): string {
       <ul class="ln-lipo-legend">
         ${ZONES.map((z) => `<li><i class="${z.id}"></i>${escapeHtml(t(`learn.power.${z.id}` as 'learn.power.land'))} <span class="mono">${fmtNum(z.from, 1)}–${fmtNum(z.to, z.to === 4.35 ? 2 : 1)} V</span></li>`).join('')}
       </ul>
+    </div>
     </div>
   </section>`;
 }
@@ -383,24 +363,6 @@ export function failsafeDiagramHtml(procedure: number, delaySec: number): string
 /* ==========================================================================
  * 6. Config Visuals (Props-In vs Props-Out + Small Angle arming arc)
  * ========================================================================== */
-function propsQuadSvg(reversed: boolean): string {
-  // Props-in: M4(FL)=CW, M2(FR)=CCW, M3(RL)=CCW, M1(RR)=CW; props-out is the mirror.
-  // The arrow runs over the front half of each disc, so the front pair points inward (props-in) or outward (props-out).
-  const a = arrow();
-  const prop = (cx: number, cy: number, cw: boolean) =>
-    `<circle cx="${cx}" cy="${cy}" r="13" class="ln-prop"/><path d="${cw ? `M${cx - 12} ${cy - 3} A12.5 12.5 0 0 1 ${cx + 12} ${cy - 3}` : `M${cx + 12} ${cy - 3} A12.5 12.5 0 0 0 ${cx - 12} ${cy - 3}`}" class="ln-spin-arc" fill="none" marker-end="${a.url}"/>`;
-  return `<svg class="ln-props-svg" viewBox="0 0 120 104" aria-hidden="true">${a.defs}
-    <line class="ln-q-arm" x1="30" y1="26" x2="90" y2="78"/>
-    <line class="ln-q-arm" x1="90" y1="26" x2="30" y2="78"/>
-    <rect class="ln-q-body" x="51" y="34" width="18" height="36" rx="5"/>
-    <polygon class="ln-front" points="60,22 54,32 66,32"/>
-    ${prop(30, 26, !reversed)}
-    ${prop(90, 26, reversed)}
-    ${prop(30, 78, reversed)}
-    ${prop(90, 78, !reversed)}
-  </svg>`;
-}
-
 export function configVisualsHtml(reversed: boolean, smallAngle: number): string {
   const deg = Math.max(0, Math.min(180, Number.isFinite(smallAngle) ? smallAngle : 25));
 
@@ -410,14 +372,14 @@ export function configVisualsHtml(reversed: boolean, smallAngle: number): string
         <div class="ln-cfg-h">${escapeHtml(t('learn.config.propsTitle'))}</div>
         <div class="ln-props-pair">
           <div class="ln-prop-opt${!reversed ? ' on' : ''}" data-props-opt="in">
-            ${propsQuadSvg(false)}
+            ${stage(propsInImg, 'sq')}
             <div>
               <b>${escapeHtml(t('learn.config.propsIn'))}${!reversed ? ` <em class="ln-tag">${escapeHtml(t('learn.config.active'))}</em>` : ''}</b>
               <p>${escapeHtml(t('learn.config.propsInDesc'))}</p>
             </div>
           </div>
           <div class="ln-prop-opt${reversed ? ' on' : ''}" data-props-opt="out">
-            ${propsQuadSvg(true)}
+            ${stage(propsOutImg, 'sq')}
             <div>
               <b>${escapeHtml(t('learn.config.propsOut'))}${reversed ? ` <em class="ln-tag">${escapeHtml(t('learn.config.active'))}</em>` : ''}</b>
               <p>${escapeHtml(t('learn.config.propsOutDesc'))}</p>
@@ -451,25 +413,13 @@ export function uartWiringHtml(): string {
         <span class="bf-legend">${escapeHtml(t('learn.ports.title'))}</span>
         <p class="ln-sub">${escapeHtml(t('learn.ports.desc'))}</p>
       </div>
-      <svg class="ln-uart-svg" viewBox="0 0 360 92" aria-hidden="true">
-        <!-- FC box -->
-        <rect class="ln-pcb" x="10" y="12" width="112" height="68" rx="10"/>
-        <text class="ln-pcb-t" x="66" y="30" text-anchor="middle">${escapeHtml(t('learn.ports.fc'))}</text>
-        <circle class="ln-pad tx" cx="110" cy="46" r="5"/>
-        <text class="ln-pad-lbl mono" x="98" y="50" text-anchor="end">TX</text>
-        <circle class="ln-pad rx" cx="110" cy="66" r="5"/>
-        <text class="ln-pad-lbl mono" x="98" y="70" text-anchor="end">RX</text>
-        <!-- Device box -->
-        <rect class="ln-pcb" x="238" y="12" width="112" height="68" rx="10"/>
-        <text class="ln-pcb-t" x="294" y="30" text-anchor="middle">${escapeHtml(t('learn.ports.dev'))}</text>
-        <circle class="ln-pad rx" cx="250" cy="46" r="5"/>
-        <text class="ln-pad-lbl mono" x="262" y="50" text-anchor="start">TX</text>
-        <circle class="ln-pad tx" cx="250" cy="66" r="5"/>
-        <text class="ln-pad-lbl mono" x="262" y="70" text-anchor="start">RX</text>
-        <!-- Crossed wires -->
-        <path class="ln-wire tx" d="M115 46 C164 46, 196 66, 245 66" fill="none"/>
-        <path class="ln-wire rx" d="M115 66 C164 66, 196 46, 245 46" fill="none"/>
-      </svg>
+      <figure class="ln-uart-fig">
+        ${stage(uartImg)}
+        <figcaption>
+          <span><i class="ln-dot pitch"></i>${escapeHtml(t('learn.ports.blue'))}</span>
+          <span><i class="ln-dot roll"></i>${escapeHtml(t('learn.ports.amber'))}</span>
+        </figcaption>
+      </figure>
     </div>
   </section>`;
 }

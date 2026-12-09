@@ -4,6 +4,18 @@
  */
 
 /* ---------- shared card chrome ---------- */
+/* generated renders sit on the dark studio stage in both themes, like the drone and radio renders */
+.ln-stage {
+  border-radius: 10px;
+  background: #0c0d0e;
+  overflow: hidden;
+}
+.ln-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
 .ln-card {
   margin-bottom: 16px;
 }
@@ -281,11 +293,6 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
-.ln-mode-svg {
-  width: 100%;
-  height: 92px;
-  display: block;
-}
 /* side-view quad shared by modes, failsafe and the arming angle */
 .ln-q-bar {
   stroke: var(--w-ink-2);
@@ -329,8 +336,15 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.ln-lipo-body {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
 .ln-lipo-track-wrap {
   padding: 30px 4px 4px;
+  min-width: 0;
 }
 .ln-lipo-marks {
   position: relative;
@@ -533,6 +547,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+.ln-prop-opt .ln-stage {
+  width: 112px;
+  flex: none;
+}
 .ln-prop-opt {
   display: flex;
   align-items: center;
@@ -571,20 +589,6 @@
   background: var(--w-ok-bg);
   color: var(--w-ok);
 }
-.ln-props-svg {
-  width: 104px;
-  height: auto;
-  flex: none;
-}
-.ln-q-arm {
-  stroke: var(--w-ink-3);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-}
-.ln-spin-arc {
-  stroke: var(--w-live);
-  stroke-width: 2.8;
-}
 .ln-angle-row {
   display: flex;
   align-items: center;
@@ -612,43 +616,33 @@
 }
 
 /* ---------- 7. Ports UART TX <-> RX ---------- */
+.ln-uart-fig {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.ln-uart-fig figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12.5px;
+  color: var(--w-ink-2);
+}
+.ln-uart-fig figcaption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .ln-uart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
   gap: 16px;
   align-items: center;
 }
-.ln-uart-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-.ln-pcb {
-  fill: var(--w-bg);
-  stroke: var(--w-line-2);
-  stroke-width: 1.5;
-}
-.ln-pcb-t {
-  font: 600 12px/1 var(--sans);
-  fill: var(--w-ink-2);
-}
-.ln-pad-lbl {
-  font-size: 13px;
-  font-weight: 600;
-  fill: var(--w-ink);
-}
-.ln-pad.tx { fill: var(--w-live); }
-.ln-pad.rx { fill: var(--w-warn-dot); }
-.ln-wire {
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-.ln-wire.tx { stroke: var(--w-live); }
-.ln-wire.rx { stroke: var(--w-warn-dot); }
-
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {
   .ln-pid-layout,
+  .ln-lipo-body,
   .ln-cfg-grid,
   .ln-fs-grid,
   .ln-uart-grid {
@@ -662,6 +656,9 @@
 @media (max-width: 640px) {
   .ln-lipo-z span {
     display: none;
+  }
+  .ln-prop-opt .ln-stage {
+    width: 88px;
   }
   .ln-pid-grid,
   .ln-modes-grid,
@@ -688,4 +685,9 @@
     max-height: none;
     padding-bottom: 8px;
   }
+}
+
+.ln-lipo-img {
+  width: 100%;
+  max-width: 360px;
 }

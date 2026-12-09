@@ -7,6 +7,7 @@ import type { BfCommand, BfData, MspWrite } from '../bf/store';
 import type { ScreenMount } from '../context';
 import { fmtNum, t, type Key } from '../i18n';
 import { intro, tip } from '../ui/tip';
+import { lipoGaugeHtml, updateLipoGauge } from '../ui/learn-art';
 import { decorateForm, type RowRule } from '../bf/form-decor';
 
 const K = (k: string) => `bfPower.${k}` as Key;
@@ -119,7 +120,14 @@ const spec: TabSpec = {
   toWrites,
   needsReboot: (changed) => changed.includes('voltSrc') || changed.includes('curSrc'),
   validate: (d) => (Number(d.minCell) < Number(d.warnCell) && Number(d.warnCell) < Number(d.maxCell) ? null : t(K('errOrder'))),
-  top: () => intro('tips.power.intro'),
+  top: (_bf, draft) =>
+    intro('tips.power.intro') +
+    lipoGaugeHtml({
+      minCell: Number(draft.minCell ?? 3.3),
+      warnCell: Number(draft.warnCell ?? 3.5),
+      maxCell: Number(draft.maxCell ?? 4.3),
+      liveCell: null,
+    }),
   live(el, ctx, api) {
     const q = (k: string) => el.querySelector<HTMLElement>(`[data-live="${k}"]`);
     let cells = 0;
@@ -145,6 +153,13 @@ const spec: TabSpec = {
         st.textContent = !usb && cells ? `${txt} (${t(K('cells'), { n: cells })})` : txt;
         st.className = usb ? 'dim' : state === 1 ? 'warn' : state === 2 ? 'bad' : 'ok';
       }
+      const dr = api.draft();
+      updateLipoGauge(el, {
+        minCell: Number(dr.minCell ?? 3.3),
+        warnCell: Number(dr.warnCell ?? 3.5),
+        maxCell: Number(dr.maxCell ?? 4.3),
+        liveCell: !usb && cells > 0 ? v / cells : null,
+      });
     };
     const poll = async () => {
       const b = await ctx.bf.read(BAT_STATE);
@@ -169,11 +184,17 @@ const spec: TabSpec = {
       }
       api.set('vScale', Math.max(1, Math.min(255, Math.round((scale * measured) / shown))));
     };
+    const onInput = (e: Event) => {
+      const k = (e.target as HTMLElement).dataset?.k;
+      if (k === 'minCell' || k === 'warnCell' || k === 'maxCell') paint();
+    };
     el.addEventListener('click', onClick);
+    el.addEventListener('input', onInput);
     return () => {
       clearInterval(iv);
       off();
       el.removeEventListener('click', onClick);
+      el.removeEventListener('input', onInput);
     };
   },
 };

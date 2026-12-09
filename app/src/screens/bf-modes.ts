@@ -13,6 +13,7 @@ import { escapeHtml } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { t } from '../i18n';
 import { intro, tip, tipText, type TipKey } from '../ui/tip';
+import { modesGuideHtml } from '../ui/learn-art';
 import { barHtml, disconnectedHtml, errorHtml, noticeHtml, updateBar } from './bf-tuning-ui';
 import './bf-modes.css';
 
@@ -187,6 +188,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         <label class="md-only"><span class="bf-sw${onlyConfigured ? ' on' : ''}"><input type="checkbox" data-only ${onlyConfigured ? 'checked' : ''}><i></i></span>${t('bfModes.onlyConfigured')}</label></header>
       <div class="bf-tuning-body md-body">
         ${intro('tips.modes.intro')}
+        ${modesGuideHtml()}
         ${noArm ? noticeHtml('warn', t('bfModes.noArm')) : ''}
         <div class="md-scale"><div class="md-scale-h">${t('bfModes.modeCol')}</div><div class="md-scale-in"><span class="md-sc-aux">${t('bfModes.aux')}</span><div class="md-ax mono">${scale}</div><span class="md-sc-us">${t('bfModes.pulse')}${tip('tips.modes.ranges')}</span><span class="md-sc-logic">${t('bfModes.logic')}${tip('tips.modes.logic')}</span><span></span></div></div>
         <div class="md-list">${boxes.map(modeHtml).join('')}</div>

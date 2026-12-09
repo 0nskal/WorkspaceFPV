@@ -1,0 +1,693 @@
+/*
+ * Visual learning diagrams (ui/learn-art.ts): theme-aware SVG cards that bring the tactile 2.0 look
+ * to ELRS, PID Tuning, Flight Modes, Power, Failsafe, Config and Ports.
+ */
+
+/* ---------- shared card chrome ---------- */
+/* generated renders sit on the dark studio stage in both themes, like the drone and radio renders */
+.ln-stage {
+  border-radius: 10px;
+  background: #0c0d0e;
+  overflow: hidden;
+}
+.ln-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+.ln-card {
+  margin-bottom: 16px;
+}
+.ln-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+.ln-head > div,
+.bf-panel > header.ln-head > :first-child {
+  display: block;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.ln-sub {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--w-ink-2);
+  line-height: 1.45;
+}
+.ln-mini {
+  padding: 12px 14px;
+  border: 1px solid var(--w-line);
+  border-radius: 12px;
+  background: var(--w-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ln-mini b {
+  font: 600 13.5px/1.25 var(--sans);
+  color: var(--w-ink);
+}
+.ln-mini p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--w-ink-2);
+}
+
+/* ---------- 1. ELRS hero (dark studio X-ray render + floating status pills) ---------- */
+.ln-elrs-hero {
+  position: relative;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--w-line);
+  background: #070b0f;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+.ln-elrs-stage {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+}
+.ln-elrs-img {
+  width: 100%;
+  max-height: 230px;
+  height: auto;
+  display: block;
+  object-fit: cover;
+  opacity: 0.92;
+  user-select: none;
+  /* fade the render into the card so its edges don't show as a pasted rectangle */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.ln-elrs-pill {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  background: rgba(12, 13, 14, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  color: #f4f5f2;
+  font-size: 13px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.ln-elrs-pill.tx {
+  left: 16px;
+  bottom: 14px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.ln-elrs-pill.rx {
+  right: 16px;
+  bottom: 14px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.ln-elrs-pill.mid {
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+.ln-elrs-k {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #acb3b7;
+}
+.ln-elrs-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #7cb1ff;
+}
+.ln-elrs-pill.mid.ok .ln-elrs-dot {
+  background: #4fd68a;
+  box-shadow: 0 0 0 3px rgba(79, 214, 138, 0.25);
+}
+.ln-elrs-pill.mid.warn .ln-elrs-dot {
+  background: #ffb547;
+  box-shadow: 0 0 0 3px rgba(255, 181, 71, 0.25);
+}
+.ln-elrs-pill.mid b {
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  color: #7cb1ff;
+}
+
+/* ---------- 2. PID visual guide + axes ---------- */
+.ln-legend {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12.5px;
+  color: var(--w-ink-2);
+  flex-shrink: 0;
+}
+.ln-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ln-sw {
+  width: 16px;
+  height: 2px;
+  display: inline-block;
+}
+.ln-sw.target {
+  border-top: 2px dashed var(--w-ink-3);
+}
+.ln-sw.actual {
+  background: var(--w-live);
+}
+.ln-pid-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 14px;
+}
+.ln-pid-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.ln-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.ln-grid {
+  stroke: var(--w-line-2);
+  stroke-width: 1;
+}
+.ln-target {
+  fill: none;
+  stroke: var(--w-ink-3);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.ln-curve {
+  fill: none;
+  stroke: var(--w-live);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ln-curve-alt {
+  fill: none;
+  stroke: var(--w-ink-3);
+  stroke-opacity: 0.8;
+  stroke-width: 1.6;
+  stroke-dasharray: 2 3;
+}
+.ln-curve-warn {
+  fill: none;
+  stroke: var(--w-warn-dot);
+  stroke-opacity: 0.9;
+  stroke-width: 2;
+  stroke-dasharray: 3 3;
+}
+.ln-axes {
+  padding: 12px 14px;
+  border: 1px solid var(--w-line);
+  border-radius: 12px;
+  background: var(--w-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ln-axes b {
+  font: 600 13.5px/1.25 var(--sans);
+  color: var(--w-ink);
+}
+.ln-axes-svg {
+  width: 100%;
+  max-height: 124px;
+  display: block;
+}
+.ln-quad-frame {
+  stroke: var(--w-ink-2);
+  fill: var(--w-surface);
+}
+.ln-prop {
+  fill: var(--w-sunk);
+  fill-opacity: 0.55;
+  stroke: var(--w-line-2);
+  stroke-width: 1.4;
+}
+.ln-front {
+  fill: var(--w-live);
+  stroke: none;
+}
+.ln-ax {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.ln-ax-roll,
+.ln-ax-warn { stroke: var(--w-warn-dot); }
+.ln-ax-pitch,
+.ln-ax-live { stroke: var(--w-live); }
+.ln-ax-yaw,
+.ln-ax-ok { stroke: var(--w-ok); }
+.ln-axes ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--w-ink-2);
+}
+.ln-axes li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ln-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.ln-dot.roll { background: var(--w-warn-dot); }
+.ln-dot.pitch { background: var(--w-live); }
+.ln-dot.yaw { background: var(--w-ok); }
+
+/* ---------- 3. Flight Modes strip ---------- */
+.ln-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+/* side-view quad shared by modes, failsafe and the arming angle */
+.ln-q-bar {
+  stroke: var(--w-ink-2);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ln-q-mot {
+  fill: var(--w-ink-2);
+}
+.ln-q-prop {
+  fill: var(--w-live);
+  fill-opacity: 0.55;
+}
+.ln-q-body {
+  fill: var(--w-surface);
+  stroke: var(--w-ink);
+  stroke-width: 1.6;
+}
+.ln-q-cam {
+  fill: var(--w-ink);
+}
+.ln-q.ghost {
+  opacity: 0.45;
+}
+.ln-q.turtle .ln-q-prop {
+  fill: var(--w-warn-dot);
+  fill-opacity: 0.8;
+}
+.ln-angle-fill {
+  fill: var(--w-ok);
+  fill-opacity: 0.22;
+}
+
+/* ---------- 4. Interactive LiPo Cell Voltage Gauge ---------- */
+.ln-lipo-live {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--w-sunk);
+  color: var(--w-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ln-lipo-body {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.ln-lipo-track-wrap {
+  padding: 30px 4px 4px;
+  min-width: 0;
+}
+.ln-lipo-marks {
+  position: relative;
+  height: 0;
+}
+.ln-lipo-mark {
+  position: absolute;
+  bottom: 2px;
+  width: 0;
+  transition: left 0.2s ease-out;
+}
+.ln-lipo-mark i {
+  position: absolute;
+  left: -1px;
+  bottom: 0;
+  width: 2px;
+  height: 8px;
+  background: var(--w-ink-2);
+}
+.ln-lipo-mark small {
+  position: absolute;
+  bottom: 11px;
+  left: 0;
+  transform: translateX(-50%);
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--w-ink-2);
+}
+.ln-lipo-mark.edge-r small { transform: translateX(-100%); }
+.ln-lipo-mark.edge-l small { transform: none; }
+/* the warning mark hangs under the bar, so min and warn never collide when they sit close */
+.ln-lipo-marks.below .ln-lipo-mark { top: 2px; bottom: auto; }
+.ln-lipo-marks.below .ln-lipo-mark i { top: 0; bottom: auto; }
+.ln-lipo-marks.below .ln-lipo-mark small { top: 10px; bottom: auto; }
+.ln-lipo-mark.min i { background: var(--w-fail); }
+.ln-lipo-mark.min small { color: var(--w-fail); }
+.ln-lipo-mark.warn i { background: var(--w-warn-dot); }
+.ln-lipo-mark.warn small { color: var(--w-warn); }
+.ln-lipo-mark.max i { background: var(--w-ok); }
+.ln-lipo-mark.max small { color: var(--w-ok); }
+
+.ln-lipo-bar {
+  position: relative;
+  display: flex;
+  height: 30px;
+  border-radius: 10px;
+  overflow: visible;
+  border: 1px solid var(--w-line-2);
+  background: var(--w-bg);
+}
+.ln-lipo-z {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ln-lipo-z:first-child { border-radius: 9px 0 0 9px; }
+.ln-lipo-z.full { border-radius: 0 9px 9px 0; }
+.ln-lipo-z.danger { background: var(--w-fail-bg); color: var(--w-fail); }
+.ln-lipo-z.land { background: var(--w-warn-bg); color: var(--w-warn); }
+.ln-lipo-z.flight { background: var(--w-sunk); color: var(--w-ink-2); }
+.ln-lipo-z.full { background: var(--w-ok-bg); color: var(--w-ok); }
+
+.ln-lipo-needle {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--w-live);
+  box-shadow: 0 0 0 3px var(--w-surface);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: left 0.25s ease-out, opacity 0.2s;
+}
+.ln-lipo-needle.on {
+  opacity: 1;
+}
+.ln-lipo-ticks {
+  position: relative;
+  height: 16px;
+  margin-top: 26px;
+  border-top: 1px solid var(--w-line);
+}
+.ln-lipo-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--w-ink-3);
+}
+.ln-lipo-ticks span:first-child { transform: none; }
+.ln-lipo-legend {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--w-ink-2);
+}
+.ln-lipo-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ln-lipo-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.ln-lipo-legend i.danger { background: var(--w-fail); }
+.ln-lipo-legend i.land { background: var(--w-warn-dot); }
+.ln-lipo-legend i.flight { background: var(--w-ink-3); }
+.ln-lipo-legend i.full { background: var(--w-ok); }
+.ln-lipo-legend .mono { color: var(--w-ink-3); }
+
+/* ---------- 5. Failsafe Trajectory ---------- */
+.ln-fs-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.ln-fs-svg {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--w-line);
+  background: var(--w-bg);
+}
+.ln-fs-s1 {
+  stroke: var(--w-live);
+  stroke-width: 2.5;
+}
+.ln-fs-path {
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.ln-fs-path.ok { stroke: var(--w-ok); }
+.ln-fs-path.warn { stroke: var(--w-warn-dot); }
+.ln-fs-path.fail { stroke: var(--w-fail); }
+.ln-fs-dot.live { fill: var(--w-live); }
+.ln-fs-dot.warn { fill: var(--w-warn-dot); }
+.ln-fs-dot.fail { fill: var(--w-fail); }
+.ln-fs-home { fill: var(--w-ok); }
+.ln-fs-lbl {
+  font: 500 12px var(--sans);
+  fill: var(--w-ink-2);
+}
+.ln-fs-lbl.strong {
+  font-weight: 600;
+  fill: var(--w-ink);
+}
+.ln-fs-ground {
+  stroke: var(--w-line-2);
+  stroke-width: 2;
+}
+.ln-fs-copy {
+  display: grid;
+  gap: 10px;
+}
+.ln-fs-step {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--w-line);
+  background: var(--w-bg);
+}
+.ln-fs-step b {
+  display: block;
+  font-size: 13.5px;
+  color: var(--w-ink);
+}
+.ln-fs-step p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--w-ink-2);
+  line-height: 1.4;
+}
+.ln-fs-step.drop { border-color: var(--w-fail); }
+.ln-fs-step.land { border-color: var(--w-warn-dot); }
+.ln-fs-step.gps { border-color: var(--w-ok); }
+
+/* ---------- 6. Config: Props-In / Props-Out + Small Angle ---------- */
+.ln-cfg-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.ln-cfg-h {
+  font: 600 14px/1.2 var(--sans);
+  color: var(--w-ink);
+  margin-bottom: 10px;
+}
+.ln-props-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.ln-prop-opt .ln-stage {
+  width: 112px;
+  flex: none;
+}
+.ln-prop-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--w-line);
+  background: var(--w-bg);
+  opacity: 0.8;
+  transition: border-color 0.15s, opacity 0.15s;
+}
+.ln-prop-opt.on {
+  opacity: 1;
+  border-color: var(--w-live);
+}
+.ln-prop-opt b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--w-ink);
+}
+.ln-prop-opt p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--w-ink-2);
+}
+.ln-tag {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--w-ok-bg);
+  color: var(--w-ok);
+}
+.ln-angle-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--w-line);
+  background: var(--w-bg);
+}
+.ln-angle-svg {
+  width: 140px;
+  height: auto;
+  flex: none;
+}
+.ln-angle-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--w-ok);
+}
+.ln-angle-row p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--w-ink-2);
+}
+
+/* ---------- 7. Ports UART TX <-> RX ---------- */
+.ln-uart-fig {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.ln-uart-fig figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12.5px;
+  color: var(--w-ink-2);
+}
+.ln-uart-fig figcaption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ln-uart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: 16px;
+  align-items: center;
+}
+/* ---------- responsive ---------- */
+@media (max-width: 1080px) {
+  .ln-pid-layout,
+  .ln-lipo-body,
+  .ln-cfg-grid,
+  .ln-fs-grid,
+  .ln-uart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ln-pid-grid,
+  .ln-modes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .ln-lipo-z span {
+    display: none;
+  }
+  .ln-prop-opt .ln-stage {
+    width: 88px;
+  }
+  .ln-pid-grid,
+  .ln-modes-grid,
+  .ln-props-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ln-elrs-stage {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .ln-elrs-pill.tx,
+  .ln-elrs-pill.rx,
+  .ln-elrs-pill.mid {
+    position: static;
+    transform: none;
+    margin: 6px;
+  }
+  .ln-elrs-pill.mid {
+    order: 3;
+  }
+  .ln-elrs-hero {
+    flex-wrap: wrap;
+    max-height: none;
+    padding-bottom: 8px;
+  }
+}
+
+.ln-lipo-img {
+  width: 100%;
+  max-width: 360px;
+}

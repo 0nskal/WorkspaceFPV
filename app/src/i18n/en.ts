@@ -33,6 +33,7 @@ import { enTipsFc } from './en/tips-fc';
 import { enTipsRx } from './en/tips-rx';
 import { enTipsMotors } from './en/tips-motors';
 import { enTipsTuning } from './en/tips-tuning';
+import { enLearn } from './en/learn';
 export const en = {
   lang: {
     en: 'English',
@@ -456,6 +457,7 @@ export const en = {
   nav: enNav,
   snip: enSnip,
   tipsUi: enTipsUi,
+  learn: enLearn,
   tips: { ...enTipsCore, ...enTipsFc, ...enTipsSensors, ...enTipsRx, ...enTipsMotors, ...enTipsTuning },
 };
 

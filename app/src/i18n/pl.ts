@@ -28,6 +28,7 @@ import { plTipsFc } from './pl/tips-fc';
 import { plTipsRx } from './pl/tips-rx';
 import { plTipsMotors } from './pl/tips-motors';
 import { plTipsTuning } from './pl/tips-tuning';
+import { plLearn } from './pl/learn';
 
 export const pl: Dict = {
   lang: {
@@ -446,5 +447,6 @@ export const pl: Dict = {
   nav: plNav,
   snip: plSnip,
   tipsUi: plTipsUi,
+  learn: plLearn,
   tips: { ...plTipsCore, ...plTipsFc, ...plTipsSensors, ...plTipsRx, ...plTipsMotors, ...plTipsTuning },
 };

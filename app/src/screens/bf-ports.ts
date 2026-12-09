@@ -8,6 +8,7 @@ import type { ScreenMount } from '../context';
 import { t, type Key } from '../i18n';
 import { escapeHtml } from '../ui/dom';
 import { intro, tip, type TipKey } from '../ui/tip';
+import { uartWiringHtml } from '../ui/learn-art';
 import { currentMode } from '../ui/mode';
 
 const K = (k: string) => `bfPorts.${k}` as Key;
@@ -220,7 +221,7 @@ const spec: TabSpec = {
   toDraft,
   groups,
   toWrites,
-  top: () => intro('tips.ports.intro'),
+  top: () => intro('tips.ports.intro') + uartWiringHtml(),
   needsReboot: () => true,
   dynamic: (k) => /\.(msp|telem|sensor|periph|rx)$/.test(k),
   validate: (d, bf) => {
@@ -304,7 +305,7 @@ const specBasic: TabSpec = {
   toWrites: (d, bf) => toWrites(expand(d, bf), bf),
   validate: (d, bf) => spec.validate!(expand(d, bf), bf),
   dynamic: (k) => k === 'rxPort',
-  top: () => '',
+  top: () => uartWiringHtml(),
 };
 
 export const mount: ScreenMount = (el, ctx) => {

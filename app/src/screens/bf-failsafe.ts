@@ -7,6 +7,7 @@ import type { ScreenMount } from '../context';
 import { t, type Key } from '../i18n';
 import { escapeHtml } from '../ui/dom';
 import { intro, tip } from '../ui/tip';
+import { failsafeDiagramHtml } from '../ui/learn-art';
 import { decorateForm, type RowRule } from '../bf/form-decor';
 
 const K = (k: string) => `bfFailsafe.${k}` as Key;
@@ -111,8 +112,19 @@ const spec: TabSpec = {
   toDraft,
   groups,
   toWrites,
-  dynamic: (k) => k.startsWith('rf.') && k.endsWith('.mode'),
-  top: () => flowHtml(),
+  dynamic: (k) => k === 'procedure' || (k.startsWith('rf.') && k.endsWith('.mode')),
+  top: (_bf, draft) => flowHtml() + failsafeDiagramHtml(Number(draft.procedure ?? 1), Number(draft.delay ?? 0.4)),
+  live(el, _ctx, api) {
+    const onInput = (e: Event) => {
+      if ((e.target as HTMLElement).dataset?.k !== 'delay') return;
+      const slot = el.querySelector('[data-fs-diagram]');
+      if (!slot) return;
+      const dr = api.draft();
+      slot.outerHTML = failsafeDiagramHtml(Number(dr.procedure ?? 1), Number(dr.delay ?? 0.4));
+    };
+    el.addEventListener('input', onInput);
+    return () => el.removeEventListener('input', onInput);
+  },
 };
 
 const ROWS: RowRule[] = [

@@ -16,6 +16,7 @@ import './ui/soft.css'; // after the screens' own stylesheets: rounded panels, p
 import './ui/v1.css'; // 1.0 layout layer: Betaflight-like panels and form rows
 import './ui/theme.css'; // 2.0 design layer: light/dark tokens, shell, new screens
 import './ui/legacy-theme.css'; // 2.0 look for the tabs not rebuilt yet (wins over the legacy layers)
+import './ui/learn-art.css'; // visual learning diagrams across tabs
 import './ui/assistant.css'; // 2.0 assistant panel and the "what does it do" hints (last)
 import { migrateLegacyStorage } from './migrate-storage';
 

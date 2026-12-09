@@ -1,0 +1,843 @@
+/* === autotune, one-log tuning flight === start, prepare rows, flight card, found-in-log, result. Same tokens as
+   autotune.css; sections are separated by hairlines, not by cards inside the card. Motion: autotune-motion.ts. */
+.pw {
+  --tu-line: color-mix(in srgb, var(--sub) 22%, transparent);
+  --tu-ok: var(--ok-green, #5fd3a5);
+  --tu-warn: var(--w-warn, #e0a82e);
+  --tu-punch: var(--w-warn-dot, #e58a00);
+  --tu-hot: var(--hot, #ff4a2e);
+  --tu-roll: #6fb6ff;
+  --tu-pitch: #a59bff;
+  --tu-yaw: #4fd1c5;
+  --tu-ease: var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+/* shared bits */
+.tu-line {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.tu-line.dim,
+.tu-line .dim {
+  color: var(--sub);
+}
+.tu-h3 {
+  font: 600 13px/1.3 var(--sans);
+  color: var(--sub);
+  margin-bottom: 10px;
+}
+.tu-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border: 1px solid var(--tu-line);
+  border-radius: 999px;
+  font: 500 11.5px/1.5 var(--mono);
+  color: var(--sub);
+  white-space: nowrap;
+}
+.tu-tag[data-s='ok'] {
+  color: var(--tu-ok);
+  border-color: color-mix(in srgb, var(--tu-ok) 45%, transparent);
+}
+.tu-tag[data-s='warn'] {
+  color: var(--tu-warn);
+  border-color: color-mix(in srgb, var(--tu-warn) 45%, transparent);
+}
+.tu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0 4px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- start ---------- */
+.tu-start {
+  max-width: 780px;
+  padding: 24px 26px;
+}
+.tu-lead {
+  max-width: 56ch;
+  font: 500 17px/1.45 var(--sans);
+  color: var(--ink);
+}
+.tu-what {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--tu-line);
+}
+.tu-what li {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sub);
+}
+.tu-what b {
+  font: 600 14px var(--sans);
+  color: var(--ink);
+}
+.tu-status {
+  margin-top: 20px;
+  font-size: 13.5px;
+}
+.tu-st {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--tu-line);
+}
+.tu-st dt {
+  color: var(--sub);
+}
+.tu-st dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: right;
+  color: var(--text);
+}
+.tu-st dd i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sub);
+  opacity: 0.6;
+}
+.tu-st[data-s='ok'] dd i {
+  background: var(--tu-ok);
+  opacity: 1;
+}
+.tu-st[data-s='warn'] dd i {
+  background: var(--tu-warn);
+  opacity: 1;
+}
+
+/* ---------- prepare ---------- */
+.tu-rows {
+  list-style: none;
+}
+.tu-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid var(--tu-line);
+}
+.tu-row:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+.tu-idx {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--tu-line);
+  border-radius: 50%;
+  font: 600 12px var(--mono);
+  color: var(--sub);
+}
+.tu-row[data-state='todo'] .tu-idx {
+  border-color: var(--text);
+  color: var(--ink);
+}
+.tu-row[data-state='done'] .tu-idx {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--tu-ok) 18%, transparent);
+  color: var(--tu-ok);
+}
+.tu-row-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 26px;
+  margin-bottom: 4px;
+}
+.tu-row-h h3 {
+  font: 600 15px/1.3 var(--sans);
+  color: var(--ink);
+}
+.tu-row .pw-btns {
+  margin-top: 12px;
+}
+.tu-row .pw-more {
+  margin-top: 10px;
+}
+.tu-row .ch-track {
+  margin-top: 12px;
+}
+.tu-row-h .ch-live {
+  margin-left: 0;
+}
+.tu-allset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0 42px;
+  font-size: 14px;
+  color: var(--tu-ok);
+}
+.tu-drone {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--tu-line);
+}
+
+/* ---------- flight card ---------- */
+.tu-total {
+  display: block;
+  margin-top: 4px;
+  font: 500 12.5px var(--mono);
+  color: var(--sub);
+}
+.tu-fly {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 28px;
+  align-items: start;
+}
+.tu-card {
+  list-style: none;
+}
+.tu-block {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid var(--tu-line);
+}
+.tu-block:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.tu-letter {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--text);
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ink);
+}
+.tu-block-h {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.tu-block-h h3 {
+  font: 600 16px/1.3 var(--sans);
+  color: var(--ink);
+}
+.tu-meta {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.tu-block p,
+.tu-moves {
+  max-width: 62ch;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.tu-moves {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.tu-moves li {
+  position: relative;
+  padding-left: 18px;
+}
+.tu-moves li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.62em;
+  width: 7px;
+  height: 2px;
+  background: var(--tu-warn);
+}
+.tu-block p.tu-why,
+.tu-why {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.tu-sub {
+  margin-top: 10px;
+}
+.tu-axes {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.tu-axes li {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--tu-line);
+  border-radius: 8px;
+  font: 600 13.5px var(--sans);
+  color: var(--ink);
+}
+.tu-axes li + li {
+  margin-left: 20px;
+}
+.tu-axes li + li::before {
+  content: '';
+  position: absolute;
+  left: -17px;
+  top: 50%;
+  width: 10px;
+  height: 1px;
+  background: var(--sub);
+}
+.tu-axes li .mono {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--sub);
+}
+.tu-axes li:nth-child(1) {
+  border-color: color-mix(in srgb, var(--tu-roll) 45%, transparent);
+}
+.tu-axes li:nth-child(2) {
+  border-color: color-mix(in srgb, var(--tu-pitch) 45%, transparent);
+}
+.tu-axes li:nth-child(3) {
+  border-color: color-mix(in srgb, var(--tu-yaw) 45%, transparent);
+}
+.tu-pre {
+  position: sticky;
+  top: 12px;
+  padding-left: 24px;
+  border-left: 1px solid var(--tu-line);
+}
+.tu-pre h3 {
+  font: 600 15px/1.3 var(--sans);
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.tu-ticks {
+  list-style: none;
+}
+.tu-tick {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text);
+  cursor: pointer;
+}
+.tu-tick input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.tu-box {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1.5px solid var(--sub);
+  border-radius: 5px;
+  color: transparent;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.tu-tick input:checked + .tu-box {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+.tu-tick input:checked ~ span:last-child {
+  color: var(--sub);
+}
+.tu-tick input:focus-visible + .tu-box {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.tu-ready {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+  font: 500 13px var(--mono);
+  color: var(--sub);
+}
+.tu-ready[data-ready='1'] {
+  color: var(--tu-ok);
+}
+.tu-watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.tu-watch .ch-live {
+  margin-left: 0;
+}
+.tu-watch-warn {
+  display: none;
+  flex-basis: 100%;
+  color: var(--tu-warn);
+}
+.tu-watch:has(.ch-live[data-on='1']) .tu-watch-warn {
+  display: block;
+}
+.tu-pre-btns {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* ---------- load log ---------- */
+.tu-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.tu-found-wrap {
+  margin-top: 20px;
+  max-width: 640px;
+}
+.tu-tl {
+  position: relative;
+  height: 26px;
+  border: 1px solid var(--tu-line);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--sub) 6%, transparent);
+  overflow: hidden;
+}
+.tu-seg {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  min-width: 3px;
+  border-radius: 2px;
+  background: var(--sub);
+}
+.tu-seg[data-k='punch'],
+.tu-key[data-k='punch'] {
+  background: var(--tu-punch);
+}
+.tu-seg[data-k='chop'],
+.tu-key[data-k='chop'] {
+  background: var(--tu-hot);
+}
+.tu-seg[data-k='roll'],
+.tu-key[data-k='roll'] {
+  background: var(--tu-roll);
+}
+.tu-seg[data-k='pitch'],
+.tu-key[data-k='pitch'] {
+  background: var(--tu-pitch);
+}
+.tu-seg[data-k='yaw'],
+.tu-key[data-k='yaw'] {
+  background: var(--tu-yaw);
+}
+.tu-found {
+  list-style: none;
+  margin-top: 10px;
+}
+.tu-found li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--tu-line);
+  font-size: 14px;
+}
+.tu-found li:first-child {
+  border-top: 0;
+}
+.tu-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+.tu-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--tu-ok);
+}
+.tu-found li[data-ok='0'] .tu-val {
+  color: var(--tu-warn);
+}
+.tu-found li[data-ok='0'] .tu-key {
+  opacity: 0.35;
+}
+.tu-miss {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  max-width: 640px;
+}
+.tu-miss li {
+  padding-left: 12px;
+  border-left: 2px solid var(--tu-warn);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* ---------- result ---------- */
+.tu-sum {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 4px;
+}
+.tu-was {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.tu-was thead th {
+  padding: 0 0 6px;
+  font: 500 11.5px var(--mono);
+  color: var(--sub);
+  text-align: left;
+}
+.tu-was th[scope='row'] {
+  padding: 9px 12px 9px 0;
+  font-weight: 500;
+  text-align: left;
+  color: var(--ink);
+}
+.tu-was th small {
+  display: block;
+  font: 500 11px var(--mono);
+  color: var(--sub);
+}
+.tu-was td {
+  padding: 9px 8px 9px 0;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.tu-was td b {
+  color: var(--ink);
+}
+.tu-was tbody tr {
+  border-top: 1px solid var(--tu-line);
+}
+.tu-good {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.tu-good li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tu-good svg {
+  color: var(--tu-ok);
+}
+.tu-decide {
+  margin-top: 22px;
+  padding-top: 4px;
+  border-top: 1px solid var(--tu-line);
+}
+.tu-warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--tu-warn);
+}
+.tu-secs {
+  margin-top: 26px;
+}
+.tu-sec {
+  padding: 18px 0;
+  border-top: 1px solid var(--tu-line);
+}
+.tu-sec header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+.tu-sec h3 {
+  font: 600 16px/1.3 var(--sans);
+  color: var(--ink);
+}
+.tu-src {
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.tu-sec header .tu-tag {
+  margin-left: auto;
+}
+.tu-sec > p {
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.tu-notes {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--sub);
+}
+.tu-axes-t {
+  width: 100%;
+  max-width: 680px;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.tu-axes-t th,
+.tu-axes-t td {
+  padding: 8px 14px 8px 0;
+  text-align: left;
+  vertical-align: top;
+}
+.tu-axes-t thead th {
+  font: 500 11.5px var(--mono);
+  color: var(--sub);
+}
+.tu-axes-t tbody tr {
+  border-top: 1px solid var(--tu-line);
+}
+.tu-axes-t tbody th {
+  font-weight: 600;
+  color: var(--ink);
+}
+.tu-axes-t td.mono {
+  white-space: nowrap;
+}
+.tu-axes-t svg {
+  vertical-align: -1px;
+  color: var(--sub);
+}
+.tu-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--sub);
+  vertical-align: 1px;
+}
+.tu-axes-t tr[data-s='ok'] .tu-dot {
+  background: var(--tu-ok);
+}
+.tu-axes-t tr[data-s='warn'] .tu-dot {
+  background: var(--tu-warn);
+}
+.tu-axes-t tr[data-s='hot'] .tu-dot {
+  background: var(--tu-hot);
+}
+.tu-shared {
+  display: block;
+  margin-top: 3px;
+  font: 400 12px var(--sans);
+  white-space: normal;
+  color: var(--sub);
+}
+.tu-done {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 4px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--tu-ok) 35%, transparent);
+  border-radius: var(--r, 12px);
+  background: color-mix(in srgb, var(--tu-ok) 7%, transparent);
+}
+.tu-done > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--tu-ok);
+}
+.tu-done > div {
+  flex: 1;
+}
+.tu-done p {
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.tu-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--tu-line);
+}
+.tu-next .pw-hint {
+  margin-top: 0;
+}
+.tu-detail {
+  margin-top: 6px;
+}
+
+/* ---------- narrow ---------- */
+@media (max-width: 1100px) {
+  .tu-fly {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .tu-pre {
+    position: static;
+    padding: 18px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--tu-line);
+  }
+}
+@media (max-width: 980px) {
+  .tu-sum {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .tu-what {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+/* ---------- motion (one-shot classes added by autotune-motion.ts) ---------- */
+@keyframes tu-in-fwd {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+@keyframes tu-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+@keyframes tu-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes tu-pop {
+  from {
+    transform: scale(0.8);
+  }
+}
+@keyframes tu-fade {
+  from {
+    opacity: 0;
+  }
+}
+.tu-enter-fwd {
+  animation: tu-in-fwd 0.22s var(--tu-ease) both;
+}
+.tu-enter-back {
+  animation: tu-in-back 0.22s var(--tu-ease) both;
+}
+.tu-pop {
+  animation: tu-pop 0.18s var(--tu-ease) both;
+}
+.tu-rise {
+  animation: tu-rise 0.24s var(--tu-ease) both;
+}
+.tu-stagger > * {
+  animation: tu-rise 0.24s var(--tu-ease) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tu-enter-fwd,
+  .tu-enter-back,
+  .tu-rise,
+  .tu-stagger > * {
+    animation: tu-fade 0.12s linear both;
+    animation-delay: 0ms;
+  }
+  .tu-pop {
+    animation: none;
+  }
+  .tu-box {
+    transition: none;
+  }
+}
+
+/* ---------- print: only the flight card ---------- */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .tu-card,
+  .tu-card * {
+    visibility: visible;
+  }
+  .tu-card {
+    position: fixed;
+    inset: 0;
+    padding: 16mm;
+    color: #000;
+    background: #fff;
+  }
+  .tu-card h3,
+  .tu-card p,
+  .tu-card li,
+  .tu-letter,
+  .tu-meta {
+    color: #000 !important;
+    border-color: #000 !important;
+  }
+  .tu-block {
+    border-color: #999;
+  }
+}

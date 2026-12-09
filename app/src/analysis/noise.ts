@@ -4,7 +4,7 @@
  * noise (frequency rises with throttle) from frame resonance (constant frequency). Pure; runs in the worker.
  */
 import { fft, hann, nextPow2 } from './fft';
-import { BAD_GYRO_SAT, BAD_IDLE, median, quantile } from './signals';
+import { BAD_CHIRP, BAD_GYRO_SAT, BAD_IDLE, median, quantile } from './signals';
 import type { LogData } from './types';
 
 export type NoiseSignal = 'gyro' | 'gyroUnfilt' | 'dterm';
@@ -136,7 +136,7 @@ export function spectrogram(signal: NoiseSignal, xs: ArrayLike<number>[], thr: F
     if (mask) {
       let bad = 0;
       for (let i = off; i < off + nfft; i += 8) bad |= mask[i]!;
-      if (bad & (BAD_GYRO_SAT | BAD_IDLE)) continue;
+      if (bad & (BAD_GYRO_SAT | BAD_IDLE | BAD_CHIRP)) continue;
     }
     seg.fill(0);
     for (const x of xs) {

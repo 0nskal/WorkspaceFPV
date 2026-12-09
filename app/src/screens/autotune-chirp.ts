@@ -55,23 +55,23 @@ function track(aux: number, r: { start: number; end: number } | null, us: number
   return `<div class="ch-track" data-ch-aux="${aux}" aria-hidden="true">${r ? `<span class="ch-fill" style="left:${lo}%;width:${hi - lo}%"></span>` : ''}<span class="ch-mark" data-ch-mark style="left:${pct(us ?? 1500)}%"></span></div>`;
 }
 
-/** The "assign a switch to CHIRP" panel. */
-export function switchPanel(vm: ViewModel): string {
+/** The "assign a switch to CHIRP" row body, the tag on its right and whether a switch is assigned. */
+export function switchPanel(vm: ViewModel): { body: string; side: string; done: boolean } {
   const c = vm.chirp;
   const b = c.bind;
   const canAct = vm.facts.connected && !vm.facts.armed;
-  const msg = b.msg ? `<p class="pw-msg ${b.msg.kind}" role="status">${escapeHtml(b.msg.text)}</p>` : '';
+  const msg = b.msg && !(b.msg.kind === 'ok' && c.mine.length && b.phase === 'idle') ? `<p class="pw-msg ${b.msg.kind}" role="status">${escapeHtml(b.msg.text)}</p>` : '';
   let body: string;
   if (!vm.facts.connected) body = `<p class="pw-hint">${t('atFlow.chirp.switch.needFc')}</p>`;
   else if (b.phase === 'listening')
-    body = `<p class="pw-lead2 ch-listen" aria-live="polite"><span class="ch-pulse" aria-hidden="true"></span>${t('atFlow.chirp.switch.listen')}</p>
+    body = `<p class="tu-line ch-listen" aria-live="polite"><span class="ch-pulse" aria-hidden="true"></span>${t('atFlow.chirp.switch.listen')}</p>
       <p class="pw-hint">${t('atFlow.chirp.switch.listenHint')}</p>
       <div class="pw-btns">${btn('bind-cancel', t('atFlow.chirp.switch.cancel'), 'ghost')}</div>`;
   else if ((b.phase === 'detected' || b.phase === 'saving') && b.det) {
     const plan = planChirpBinding(c.ranges, c.boxId, b.det, vm.facts.armed);
     const rg = plan.ok ? plan.plan.range : null;
     const why = plan.ok ? '' : `<p class="pw-msg err" role="alert">${t(k(`atFlow.chirp.switch.refuse.${plan.reason}`), { aux: b.det.aux + 1 })}</p>`;
-    body = `<p class="pw-lead2">${t('atFlow.chirp.switch.found', { aux: b.det.aux + 1, us: Math.round(b.det.toUs) })}</p>
+    body = `<p class="tu-line ch-found" role="status">${t('atFlow.chirp.switch.found', { aux: b.det.aux + 1, us: Math.round(b.det.toUs) })}</p>
       ${track(b.det.aux, rg, c.rc[4 + b.det.aux])}
       ${rg ? `<p class="pw-hint">${t('atFlow.chirp.switch.preview', { aux: b.det.aux + 1, range: range(rg) })}${plan.ok && plan.plan.replaced ? ` ${t('atFlow.chirp.switch.replaces')}` : ''}</p>` : ''}
       ${why}
@@ -79,15 +79,16 @@ export function switchPanel(vm: ViewModel): string {
         ${btn('bind-start', t('atFlow.chirp.switch.again'), 'ghost', { disabled: !canAct || b.phase === 'saving' })}${btn('bind-cancel', t('atFlow.chirp.switch.cancel'), 'ghost', { disabled: b.phase === 'saving' })}</div>`;
   } else if (c.mine.length) {
     const r = c.mine[0]!;
-    body = `<p class="pw-lead2">${t('atFlow.chirp.switch.assigned', { aux: r.aux + 1, range: range(r) })} ${liveChip(vm)}</p>
+    body = `<p class="tu-line">${t('atFlow.chirp.switch.assigned', { aux: r.aux + 1, range: range(r) })}</p>
       ${track(r.aux, r, c.rc[4 + r.aux])}
       <p class="pw-hint">${t('atFlow.chirp.switch.tryIt')}</p>
       <div class="pw-btns">${btn('bind-start', t('atFlow.chirp.switch.change'), 'ghost', { disabled: !canAct })}</div>`;
   } else
-    body = `<p class="pw-lead2">${t('atFlow.chirp.switch.none')}</p>
+    body = `<p class="tu-line">${t('atFlow.chirp.switch.none')}</p>
       <p class="pw-hint">${t('atFlow.chirp.switch.noneHint')}</p>
-      <div class="pw-btns">${btn('bind-start', t('atFlow.chirp.switch.assign'), 'light', { icon: 'sliders', disabled: !canAct || c.boxId === null, big: true })}</div>`;
-  return `<div class="pw-panel ch-switch"><div class="pw-cap mono"><span>${t('atFlow.chirp.switch.title')}</span></div>${body}${msg}</div>`;
+      <div class="pw-btns">${btn('bind-start', t('atFlow.chirp.switch.assign'), 'light', { icon: 'sliders', disabled: !canAct || c.boxId === null })}</div>`;
+  const done = c.mine.length > 0 && b.phase === 'idle';
+  return { body: body + msg, side: done && vm.facts.connected ? liveChip(vm) : '', done };
 }
 
 /* ---------------- live update without re-rendering (10 Hz) ---------------- */

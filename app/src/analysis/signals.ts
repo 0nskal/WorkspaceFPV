@@ -53,6 +53,8 @@ export function throttlePct(log: LogData): Float32Array | null {
 export const BAD_MOTOR_SAT = 1;
 export const BAD_GYRO_SAT = 2;
 export const BAD_IDLE = 4;
+/** Inside a CHIRP sweep (set by analysis/tune-flight.ts maskChirp): commanded motion, not noise. */
+export const BAD_CHIRP = 8;
 
 /** Gyro at or above this [deg/s] counts as saturated / crash (2000 deg/s full scale). */
 export const GYRO_SAT_DPS = 1950;

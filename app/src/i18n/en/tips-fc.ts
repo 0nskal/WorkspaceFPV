@@ -32,10 +32,7 @@ export const enTipsFc = {
     periph: 'Devices the FC talks to: Blackbox logger, analog VTX control (SmartAudio, Tramp), camera control, MSP DisplayPort for HD systems. Pick what is wired to that UART and nothing else.',
   },
   config: {
-    intro: 'Basic setup of the flight controller. Pick the right mixer and motor direction, correct the board orientation if the FC is mounted rotated, and set the arming angle and names. Leave the rest alone unless you know what it does. Changes apply when you press Save, some need a reboot.',
-    mixer: 'The motor layout the mixing is built for. Quad X is right for nearly every FPV quad. A wrong mixer makes the quad flip on takeoff, so test with props off on the Motors tab.',
-    reversed: 'Turn it on only if you built the quad props out. It changes how the FC mixes yaw, while the ESCs must spin the motors in the matching direction (ESC tab). A mismatch gives a violent yaw spin on takeoff.',
-    protocol: 'Digital signal between the FC and the ESCs. DShot300 or DShot600 is normal on a 5-inch quad. You change it on the ESC tab.',
+    intro: 'Basic setup of the flight controller: arming angle, buzzer, features and craft name. Mixer and prop direction live on the Motors tab. Leave the rest alone unless you know what it does. Changes apply when you press Save, some need a reboot.',
     boardTilt: 'Corrects a FC that is mounted tilted, for example on a sloped plate. In degrees, usually 0. Check the result on the Setup tab: the model must follow the real quad.',
     boardYaw: 'Rotation of the FC around the vertical axis. If the arrow on the board does not point to the front of the quad, enter the angle (for example 90 or 180). Wrong value, wrong controls and a flip on takeoff.',
     trim: 'Fine level offset for Angle, Horizon and GPS Rescue, in tenths of a degree. Leave it at 0 unless the quad drifts sideways in Angle mode after an accelerometer calibration.',

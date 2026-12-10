@@ -1,13 +1,6 @@
 export const enBfConfig = {
   tab: 'Config',
   title: 'Configuration',
-  gMixer: 'Mixer and motors',
-  mixer: 'Mixer type',
-  mixerTip: 'Frame layout the motor mixing is built for. Quad X is the normal FPV quad.',
-  reversed: 'Reversed motor direction (props out)',
-  reversedTip: 'Flips the spin direction of all motors. Turn on for props-out setups; the ESCs must spin the same way (see the ESC tab).',
-  protocol: 'Motor protocol',
-  protocolTip: 'Read-only here: change it on the ESC tab.',
   gAlign: 'Board and accelerometer alignment',
   gAlignHint: 'Use when the FC is mounted rotated or tilted',
   boardRoll: 'Board roll',

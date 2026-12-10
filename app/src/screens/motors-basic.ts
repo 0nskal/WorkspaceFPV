@@ -18,6 +18,9 @@ import { icon } from '../ui/icons';
 import { droneArt, MOTORS } from '../ui/art-drone';
 import { motorArrow, spinsCw } from './esc-quad';
 import { directionBlock, setMotorDirection } from '../bf/dshot';
+import { C } from '../bf/codes';
+import { encodeMixer } from '../bf/decode';
+import { propsPickerHtml } from '../ui/learn-art';
 import './motors-basic.css';
 
 const SPIN_PCT = 8;
@@ -51,6 +54,9 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
   const armed = () => !!ctx.state.get().status?.armed;
   const demo = () => ctx.state.get().mode === 'demo';
   const propsOut = () => !!ctx.bf.get().mixer?.reversed;
+  /** Props-in/out picked on the card but not saved yet (null = same as the FC). */
+  let propsPick: boolean | null = null;
+  let savingProps = false;
   const ready = () => connected() && propsOff && hasBattery() && !armed();
 
   /* ---------------- sending ---------------- */
@@ -215,6 +221,49 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
     el.querySelector('.mb-art')?.classList.toggle('spinning', spinning !== null);
   }
 
+  /** Props-in / props-out card: pick, then Save writes the mixer "reversed" flag and reboots the FC. */
+  function propsHtml(): string {
+    if (!ctx.bf.get().mixer) return '';
+    const cur = propsPick ?? propsOut();
+    const dirty = propsPick !== null && propsPick !== propsOut();
+    return `<h2 class="w-h2">${escapeHtml(t('learn.config.propsTitle'))}</h2>
+      ${propsPickerHtml(cur, dirty)}
+      ${dirty ? `<div class="mb-a"><button class="w-btn primary" data-act="props-save"${savingProps ? ' disabled' : ''}>${t('simple.motors.propsSave')}</button><button class="w-btn quiet" data-act="props-revert">${t('simple.motors.propsRevert')}</button></div>` : ''}`;
+  }
+
+  function paintProps(): void {
+    const box = el.querySelector<HTMLElement>('[data-mb-propsdir]');
+    if (!box) return;
+    const html = propsHtml();
+    box.hidden = !html;
+    box.innerHTML = html;
+  }
+
+  async function saveProps(): Promise<void> {
+    const mix = ctx.bf.get().mixer;
+    if (propsPick === null || !mix || savingProps) return;
+    stop();
+    const ok = await ctx.confirm({
+      title: t('simple.motors.propsConfirm'),
+      confirmText: t('simple.motors.propsSave'),
+      body: `<p>${escapeHtml(t('simple.motors.propsConfirmBody', { dir: t(propsPick ? 'learn.config.propsOut' : 'learn.config.propsIn') }))}</p><p class="warn-note">${t('apply.propsWarn')}</p>`,
+    });
+    if (!ok || propsPick === null) return;
+    savingProps = true;
+    paintProps();
+    const res = await ctx.bf.saveSettings(
+      [{ code: C.SET_MIXER_CONFIG, label: 'SET_MIXER_CONFIG', payload: encodeMixer({ mixer: mix.mixer, reversed: propsPick }, ctx.bf.get().raw.get('mixer')) }],
+      { reboot: true, areas: ['mixer'] },
+    );
+    savingProps = false;
+    if (res.ok) {
+      propsPick = null;
+      ctx.toast(t('simple.motors.propsSaved'), 'ok');
+    } else ctx.toast(res.error ?? '', 'error');
+    paintProps();
+    paintPanel();
+  }
+
   function renderOff(): void {
     el.innerHTML = `<div class="w-page mb">
       <h1 class="w-h1">${t('simple.nav.motors')}</h1>
@@ -229,10 +278,14 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
       <p class="w-lead">${t('simple.motors.lead')}</p>
       <div class="mb-grid">
         <div class="mb-art">${droneArt({ label: t('simple.drone.aria'), overlay: '<g data-mb-over></g>' })}</div>
-        <section class="w-card mb-panel" data-mb-panel aria-live="polite"></section>
+        <div class="mb-side">
+          <section class="w-card mb-panel" data-mb-panel aria-live="polite"></section>
+          <section class="w-card mb-panel mb-propsdir" data-mb-propsdir></section>
+        </div>
       </div>
     </div>`;
     paintPanel();
+    paintProps();
   }
 
   function render(): void {
@@ -258,6 +311,17 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
     const tg = e.target as HTMLElement;
     const act = tg.closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'connect') return void ctx.connect();
+    const props = tg.closest<HTMLElement>('[data-props]')?.dataset.props;
+    if (props && !savingProps) {
+      propsPick = props === 'out';
+      if (propsPick === propsOut()) propsPick = null;
+      return paintProps();
+    }
+    if (act === 'props-save') return void saveProps();
+    if (act === 'props-revert') {
+      propsPick = null;
+      return paintProps();
+    }
     if (act === 'props') {
       propsOff = !propsOff;
       if (!propsOff) stop();
@@ -343,6 +407,15 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onVis);
   const off = ctx.state.subscribe(render);
+  let lastMix = '';
+  // the mixer is read after connect and after a save: repaint the props card and the expected spin arrows
+  const offBf = ctx.bf.subscribe(() => {
+    const k = JSON.stringify(ctx.bf.get().mixer ?? null);
+    if (k === lastMix || shownConn !== 'on') return;
+    lastMix = k;
+    paintProps();
+    if (spinning === null) paintPanel();
+  });
   // battery voltage and arming state change the checklist
   const offT = ctx.state.subscribeTelemetry(() => {
     if (shownConn === 'on' && (step === 'check' || typeof step === 'number') && spinning === null) {
@@ -358,6 +431,7 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
   return () => {
     stop();
     off();
+    offBf();
     offT();
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('blur', onBlur);

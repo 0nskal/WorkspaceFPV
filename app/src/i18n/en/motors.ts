@@ -69,7 +69,6 @@ export const enBfMotors = {
   pLive: 'Sensors',
   pTest: 'Motor test',
   mixer: 'Frame type (mixer)',
-  reversedLbl: 'Motor direction is reversed (props out)',
   front: 'FRONT',
   quadAria: 'Motor layout seen from above: numbers and spin direction',
   quadOnly: 'The diagram is drawn for Quad X only.',

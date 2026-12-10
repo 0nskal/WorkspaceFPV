@@ -1,4 +1,4 @@
-/** Configuration tab: mixer/motor direction, PID loop, features, beeper, arming, personalization. */
+/** Configuration tab: PID loop, features, beeper, arming, personalization. */
 import { C, TEXT, API } from '../bf/codes';
 import * as D from '../bf/decode';
 import { mountFormTab, type Draft, type Group, type TabSpec } from '../bf/form';
@@ -6,9 +6,8 @@ import { decorateForm, type PanelRule, type RowRule } from '../bf/form-decor';
 import type { BfData, MspWrite } from '../bf/store';
 import type { ScreenMount } from '../context';
 import { t, type Key } from '../i18n';
-import { protocolName } from '../fc/state';
 import { intro } from '../ui/tip';
-import { configVisualsHtml } from '../ui/learn-art';
+import { armAngleHtml } from '../ui/learn-art';
 import { escapeHtml } from '../ui/dom';
 
 /** Features shown here (receiver features belong to the Receiver tab). Order = display order. */
@@ -18,10 +17,6 @@ const K = (k: string) => `bfConfig.${k}` as Key;
 
 function toDraft(bf: BfData): Draft {
   const d: Draft = {};
-  if (bf.mixer) {
-    d.mixer = bf.mixer.mixer;
-    d.reversed = bf.mixer.reversed;
-  }
   if (bf.advanced) d.pidDenom = bf.advanced.pidProcessDenom;
   if (bf.features !== null) for (const f of FEATURES) d[`f.${f}`] = D.hasFeature(bf.features, D.FEATURE[f]);
   if (bf.beeper) for (const [bit, name] of D.beeperTable(bf.api)) d[`b.${name}`] = ((bf.beeper.disabledMask >>> bit) & 1) === 0;
@@ -37,16 +32,6 @@ function toDraft(bf: BfData): Draft {
 
 function groups(bf: BfData, draft: Draft): Group[] {
   const g: Group[] = [];
-  if (bf.mixer) {
-    g.push({
-      title: t(K('gMixer')),
-      fields: [
-        { key: 'mixer', type: 'select', label: t(K('mixer')), tip: t(K('mixerTip')), options: D.MIXERS.map(([value, label]) => ({ value, label })) },
-        { key: 'reversed', type: 'check', label: t(K('reversed')), tip: t(K('reversedTip')) },
-        ...(bf.advanced ? [{ key: 'protocol', type: 'info' as const, label: t(K('protocol')), tip: t(K('protocolTip')), text: protocolName(bf.advanced.motorProtocol) }] : []),
-      ],
-    });
-  }
   if (bf.advanced) {
     const rate = bf.board?.gyroRateHz || 0;
     const sync = bf.advanced.gyroSyncDenom || 1;
@@ -106,7 +91,6 @@ function toWrites(draft: Draft, bf: BfData): MspWrite[] {
   const base = toDraft(bf);
   const w: MspWrite[] = [];
   const only = (...ks: string[]) => sameKeys(draft, base, (k) => ks.includes(k));
-  if (bf.mixer && !only('mixer', 'reversed')) w.push({ code: C.SET_MIXER_CONFIG, label: 'SET_MIXER_CONFIG', payload: D.encodeMixer({ mixer: Number(draft.mixer), reversed: !!draft.reversed }, bf.raw.get('mixer')) });
   if (bf.advanced && !only('pidDenom')) w.push({ code: C.SET_ADVANCED_CONFIG, label: 'SET_ADVANCED_CONFIG', payload: D.encodeAdvanced({ pidProcessDenom: Number(draft.pidDenom) }, bf.raw.get('advanced')) });
   if (bf.features !== null && !sameKeys(draft, base, (k) => k.startsWith('f.'))) {
     let mask = bf.features;
@@ -132,19 +116,16 @@ function toWrites(draft: Draft, bf: BfData): MspWrite[] {
 const spec: TabSpec = {
   id: 'config',
   title: '',
-  areas: ['mixer', 'advanced', 'features', 'beeper', 'arming', 'names'],
-  ready: (bf) => !!(bf.mixer || bf.features !== null || bf.arming || bf.advanced),
+  areas: ['advanced', 'features', 'beeper', 'arming', 'names'],
+  ready: (bf) => !!(bf.features !== null || bf.arming || bf.advanced),
   toDraft,
   groups,
   toWrites,
-  needsReboot: (changed) => changed.some((k) => k === 'mixer' || k === 'reversed' || k === 'pidDenom' || k.startsWith('f.')),
+  needsReboot: (changed) => changed.some((k) => k === 'pidDenom' || k.startsWith('f.')),
 };
 
 /** Tips and Basic/Expert visibility per row (form.ts has no hook for them, so form-decor adds them after each render). */
 const ROWS: RowRule[] = [
-  { key: 'mixer', tip: 'tips.config.mixer' },
-  { key: 'reversed', tip: 'tips.config.reversed' },
-  { key: 'protocol', tip: 'tips.config.protocol' },
   { key: 'gyroRate', tip: 'tips.config.gyroRate', expert: true },
   { key: 'pidDenom', tip: 'tips.config.pidLoop', expert: true },
   { key: 'f.MOTOR_STOP', tip: 'tips.config.motorStop' },
@@ -194,17 +175,17 @@ export const mount: ScreenMount = (el, ctx) => {
   const off = mountFormTab(el, ctx, {
     ...spec,
     title: t(K('title')),
-    top: (_bf, draft) => intro('tips.config.intro') + configVisualsHtml(!!draft.reversed, Number(draft.smallAngle ?? 25)) + beepHtml(),
+    top: (_bf, draft) => intro('tips.config.intro') + armAngleHtml(Number(draft.smallAngle ?? 25)) + beepHtml(),
     live(root, _c, api) {
       const refresh = () => {
         const slot = root.querySelector('[data-cfg-visuals]');
         if (!slot) return;
         const dr = api.draft();
-        slot.outerHTML = configVisualsHtml(!!dr.reversed, Number(dr.smallAngle ?? 25));
+        slot.outerHTML = armAngleHtml(Number(dr.smallAngle ?? 25));
       };
       const onEvt = (e: Event) => {
         const k = (e.target as HTMLElement).dataset?.k;
-        if (k === 'reversed' || k === 'smallAngle') refresh();
+        if (k === 'smallAngle') refresh();
       };
       root.addEventListener('input', onEvt);
       root.addEventListener('change', onEvt);

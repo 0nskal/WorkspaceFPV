@@ -71,7 +71,6 @@ export const plBfMotors: typeof enBfMotors = {
   pLive: 'Czujniki',
   pTest: 'Test silników',
   mixer: 'Typ ramy (mikser)',
-  reversedLbl: 'Kierunek silników jest odwrócony (śmigła na zewnątrz)',
   front: 'PRZÓD',
   quadAria: 'Układ silników z góry: numery i kierunek obrotu',
   quadOnly: 'Rysunek jest tylko dla Quad X.',

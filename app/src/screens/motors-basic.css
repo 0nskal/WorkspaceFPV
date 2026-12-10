@@ -16,6 +16,21 @@
   display: grid;
   gap: 14px;
 }
+.mb-side {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.mb .ln-props-pair {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.mb .ln-prop-opt .ln-stage {
+  width: 84px;
+}
+.mb .ln-props-pair.chg .ln-prop-opt.on {
+  box-shadow: inset 3px 0 0 var(--w-live);
+}
 .mb-off-a {
   margin-top: 24px;
 }

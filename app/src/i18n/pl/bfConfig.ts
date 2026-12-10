@@ -3,13 +3,6 @@ import type { enBfConfig } from '../en/bfConfig';
 export const plBfConfig: typeof enBfConfig = {
   tab: 'Konfiguracja',
   title: 'Konfiguracja',
-  gMixer: 'Mikser i silniki',
-  mixer: 'Typ miksera',
-  mixerTip: 'Układ ramy, pod który liczone jest sterowanie silnikami. Quad X to zwykły quad FPV.',
-  reversed: 'Odwrócony kierunek silników (props out)',
-  reversedTip: 'Odwraca kierunek obrotów wszystkich silników. Włącz dla śmigieł „props out”; ESC muszą kręcić tak samo (zakładka ESC).',
-  protocol: 'Protokół silników',
-  protocolTip: 'Tu tylko odczyt: zmienisz go w zakładce ESC.',
   gAlign: 'Ułożenie płytki i akcelerometru',
   gAlignHint: 'Gdy FC jest zamontowany obrócony lub przechylony',
   boardRoll: 'Obrót płytki (roll)',

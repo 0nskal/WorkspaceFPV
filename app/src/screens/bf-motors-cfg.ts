@@ -35,9 +35,10 @@ import type { MspWrite } from '../bf/store';
 import { escapeHtml } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { tip, type TipKey } from '../ui/tip';
+import { propsPickerHtml } from '../ui/learn-art';
 
 export interface MotorCfgHosts {
-  /** "Model type" panel body (mixer + reversed switch); the quad diagram sits next to it, owned by esc.ts. */
+  /** "Model type" panel body (mixer + props-in/out picker); the quad diagram sits next to it, owned by esc.ts. */
   model: HTMLElement;
   /** "ESC/Motor features" panel body. */
   esc: HTMLElement;
@@ -247,7 +248,7 @@ export function mountMotorConfig(hosts: MotorCfgHosts, ctx: AppContext, opts: { 
     const mixOpts = MIXERS.some(([v]) => v === edit!.mixer) ? MIXERS : [...MIXERS, [edit.mixer, `#${edit.mixer}`] as [number, string]];
     hosts.model.innerHTML = `
       <div class="${rowCls('mixer')} mt-row-wide" data-row="mixer"><div class="bf-ctl"><select id="mt-mixer" data-f="mixer" aria-label="${escapeHtml(t(K('mixer')))}">${mixOpts.map(([v, n]) => `<option value="${v}" ${v === edit!.mixer ? 'selected' : ''}>${escapeHtml(n.toUpperCase())}</option>`).join('')}</select></div>${tip('tips.motors.mixer')}</div>
-      ${sw('reversed', t(K('reversedLbl')), 'tips.motors.direction')}`;
+      <div class="mt-props" data-row="reversed"><div class="mt-props-h">${escapeHtml(t('learn.config.propsTitle'))} ${tip('tips.motors.direction')}</div>${propsPickerHtml(edit.reversed, changed('reversed'))}</div>`;
 
     const dshot = supportsBidir(edit.protocol);
     const ids = PROTOCOLS.filter((id) => protocolById(id));
@@ -358,6 +359,12 @@ export function mountMotorConfig(hosts: MotorCfgHosts, ctx: AppContext, opts: { 
   }
 
   function onClick(e: MouseEvent): void {
+    const props = (e.target as HTMLElement).closest<HTMLElement>('[data-props]')?.dataset.props;
+    if (props && edit) {
+      setEdit('reversed', props === 'out');
+      paint();
+      return;
+    }
     const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (!act) return;
     if (act === 'rec' && edit) {

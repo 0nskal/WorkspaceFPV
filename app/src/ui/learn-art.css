@@ -531,11 +531,10 @@
 .ln-fs-step.land { border-color: var(--w-warn-dot); }
 .ln-fs-step.gps { border-color: var(--w-ok); }
 
-/* ---------- 6. Config: Props-In / Props-Out + Small Angle ---------- */
-.ln-cfg-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 16px;
+/* ---------- 6. Props-In / Props-Out picker (Motors) + Small Angle (Config) ---------- */
+.ln-cfg {
+  max-width: 860px;
+  margin-bottom: 20px;
 }
 .ln-cfg-h {
   font: 600 14px/1.2 var(--sans);
@@ -552,6 +551,11 @@
   flex: none;
 }
 .ln-prop-opt {
+  appearance: none;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -561,6 +565,13 @@
   background: var(--w-bg);
   opacity: 0.8;
   transition: border-color 0.15s, opacity 0.15s;
+}
+.ln-prop-opt:hover {
+  opacity: 1;
+}
+.ln-prop-opt:focus-visible {
+  outline: 2px solid var(--w-live);
+  outline-offset: 2px;
 }
 .ln-prop-opt.on {
   opacity: 1;
@@ -574,7 +585,8 @@
   font-size: 13px;
   color: var(--w-ink);
 }
-.ln-prop-opt p {
+.ln-prop-desc {
+  display: block;
   margin: 4px 0 0;
   font-size: 12px;
   line-height: 1.35;

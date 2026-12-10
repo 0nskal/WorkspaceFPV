@@ -361,44 +361,40 @@ export function failsafeDiagramHtml(procedure: number, delaySec: number): string
 }
 
 /* ==========================================================================
- * 6. Config Visuals (Props-In vs Props-Out + Small Angle arming arc)
+ * 6a. Props-In vs Props-Out picker (Motors tab, model panel)
  * ========================================================================== */
-export function configVisualsHtml(reversed: boolean, smallAngle: number): string {
+/** Two clickable cards that drive the "reversed" mixer flag; `chg` marks an unsaved change. */
+export function propsPickerHtml(reversed: boolean, chg = false): string {
+  const opt = (key: 'in' | 'out', on: boolean, img: string, title: string, desc: string) =>
+    `<button type="button" class="ln-prop-opt${on ? ' on' : ''}" data-props="${key}" aria-pressed="${on}">
+      ${stage(img, 'sq')}
+      <span>
+        <b>${escapeHtml(title)}${on ? ` <em class="ln-tag">${escapeHtml(t('learn.config.active'))}</em>` : ''}</b>
+        <span class="ln-prop-desc">${escapeHtml(desc)}</span>
+      </span>
+    </button>`;
+  return `<div class="ln-props-pair${chg ? ' chg' : ''}" role="group" aria-label="${escapeHtml(t('learn.config.propsTitle'))}">
+    ${opt('in', !reversed, propsInImg, t('learn.config.propsIn'), t('learn.config.propsInDesc'))}
+    ${opt('out', reversed, propsOutImg, t('learn.config.propsOut'), t('learn.config.propsOutDesc'))}
+  </div>`;
+}
+
+/* ==========================================================================
+ * 6b. Small Angle arming arc (Configuration tab)
+ * ========================================================================== */
+export function armAngleHtml(smallAngle: number): string {
   const deg = Math.max(0, Math.min(180, Number.isFinite(smallAngle) ? smallAngle : 25));
 
-  return `<section class="bf-panel wide ln-card ln-cfg" data-cfg-visuals>
-    <div class="ln-cfg-grid">
-      <div class="ln-cfg-props">
-        <div class="ln-cfg-h">${escapeHtml(t('learn.config.propsTitle'))}</div>
-        <div class="ln-props-pair">
-          <div class="ln-prop-opt${!reversed ? ' on' : ''}" data-props-opt="in">
-            ${stage(propsInImg, 'sq')}
-            <div>
-              <b>${escapeHtml(t('learn.config.propsIn'))}${!reversed ? ` <em class="ln-tag">${escapeHtml(t('learn.config.active'))}</em>` : ''}</b>
-              <p>${escapeHtml(t('learn.config.propsInDesc'))}</p>
-            </div>
-          </div>
-          <div class="ln-prop-opt${reversed ? ' on' : ''}" data-props-opt="out">
-            ${stage(propsOutImg, 'sq')}
-            <div>
-              <b>${escapeHtml(t('learn.config.propsOut'))}${reversed ? ` <em class="ln-tag">${escapeHtml(t('learn.config.active'))}</em>` : ''}</b>
-              <p>${escapeHtml(t('learn.config.propsOutDesc'))}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="ln-cfg-angle">
-        <div class="ln-cfg-h">${escapeHtml(t('learn.config.angleTitle'))}</div>
-        <div class="ln-angle-row">
-          <svg class="ln-angle-svg" viewBox="0 0 140 84" aria-hidden="true">
-            ${tiltSector(70, 44, 50, deg)}
-            <line class="ln-grid" x1="10" y1="44" x2="130" y2="44" stroke-dasharray="3 3"/>
-            ${quadSide(70, 44, Math.min(60, deg))}
-            <text class="ln-angle-lbl mono" x="134" y="${deg >= 90 ? 14 : Math.max(12, 44 - Math.sin((deg * Math.PI) / 180) * 50 - 4).toFixed(0)}" text-anchor="end">${deg}°</text>
-          </svg>
-          <p>${escapeHtml(deg >= 180 ? t('learn.config.angleAny') : t('learn.config.angleDesc', { deg }))}</p>
-        </div>
-      </div>
+  return `<section class="bf-panel ln-card ln-cfg" data-cfg-visuals>
+    <div class="ln-cfg-h">${escapeHtml(t('learn.config.angleTitle'))}</div>
+    <div class="ln-angle-row">
+      <svg class="ln-angle-svg" viewBox="0 0 140 84" aria-hidden="true">
+        ${tiltSector(70, 44, 50, deg)}
+        <line class="ln-grid" x1="10" y1="44" x2="130" y2="44" stroke-dasharray="3 3"/>
+        ${quadSide(70, 44, Math.min(60, deg))}
+        <text class="ln-angle-lbl mono" x="134" y="${deg >= 90 ? 14 : Math.max(12, 44 - Math.sin((deg * Math.PI) / 180) * 50 - 4).toFixed(0)}" text-anchor="end">${deg}°</text>
+      </svg>
+      <p>${escapeHtml(deg >= 180 ? t('learn.config.angleAny') : t('learn.config.angleDesc', { deg }))}</p>
     </div>
   </section>`;
 }

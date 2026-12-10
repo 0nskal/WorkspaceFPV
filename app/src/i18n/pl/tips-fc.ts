@@ -33,10 +33,7 @@ export const plTipsFc: typeof enTipsFc = {
     periph: 'Urządzenia, z którymi kontroler rozmawia: rejestrator Blackbox, sterowanie analogowym VTX (SmartAudio, Tramp), sterowanie kamerą, MSP DisplayPort dla systemów HD. Wybierz to, co jest podłączone do tego UART, i nic więcej.',
   },
   config: {
-    intro: 'Podstawowa konfiguracja kontrolera. Wybierz właściwy mikser i kierunek silników, popraw orientację płytki, jeśli kontroler jest obrócony, i ustaw kąt uzbrajania oraz nazwy. Resztę zostaw w spokoju, dopóki nie wiesz, co robi. Zmiany działają po kliknięciu Zapisz, część wymaga restartu.',
-    mixer: 'Układ silników, pod który liczone jest miksowanie. Quad X pasuje do prawie każdego drona FPV. Zły mikser daje salto po starcie, więc przetestuj bez śmigieł na karcie Silniki.',
-    reversed: 'Włącz tylko wtedy, gdy zbudowałeś drona w układzie props out. Zmienia to miksowanie yaw w kontrolerze, a ESC muszą kręcić silnikami w odpowiednią stronę (karta ESC). Niezgodność daje gwałtowny obrót w yaw po starcie.',
-    protocol: 'Cyfrowy sygnał między kontrolerem a ESC. Na 5 calach normalny jest DShot300 lub DShot600. Zmienisz go na karcie ESC.',
+    intro: 'Podstawowa konfiguracja kontrolera: kąt uzbrajania, brzęczyk, funkcje i nazwa drona. Mikser i kierunek śmigieł są w zakładce Silniki. Resztę zostaw w spokoju, dopóki nie wiesz, co robi. Zmiany działają po kliknięciu Zapisz, część wymaga restartu.',
     boardTilt: 'Koryguje kontroler zamontowany pod kątem, na przykład na skośnej płytce. W stopniach, zwykle 0. Sprawdź wynik na karcie Setup: model ma podążać za prawdziwym dronem.',
     boardYaw: 'Obrót kontrolera wokół osi pionowej. Jeśli strzałka na płytce nie wskazuje przodu drona, wpisz kąt (na przykład 90 lub 180). Zła wartość to odwrotne sterowanie i salto po starcie.',
     trim: 'Drobna korekta poziomu dla Angle, Horizon i GPS Rescue, w dziesiątych częściach stopnia. Zostaw 0, chyba że dron ucieka w bok w trybie Angle po kalibracji akcelerometru.',

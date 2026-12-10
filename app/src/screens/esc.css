@@ -98,6 +98,29 @@
   color: var(--text);
 }
 
+/* ---------- model type: props-in / props-out picker ---------- */
+.mt .mt-props {
+  margin: 10px 0 6px;
+}
+.mt .mt-props-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font: 600 13.5px/1.2 var(--sans);
+  color: var(--w-ink);
+}
+.mt .ln-props-pair {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.mt .ln-prop-opt .ln-stage {
+  width: 84px;
+}
+.mt .ln-props-pair.chg .ln-prop-opt.on {
+  box-shadow: inset 3px 0 0 var(--w-live);
+}
+
 /* ---------- model type: quad diagram ---------- */
 .mt .mt-quad {
   display: flex;

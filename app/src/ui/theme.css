@@ -490,26 +490,6 @@ body {
   height: 100%;
   overflow: visible;
 }
-.d-disc {
-  fill: rgba(64, 196, 214, 0.05);
-  stroke: rgba(120, 220, 235, 0.18);
-  stroke-width: 1.5;
-  opacity: 0;
-  transition: opacity 0.4s var(--ease-out);
-}
-.d-disc.on {
-  opacity: 1;
-}
-.d-blur {
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-.d-blur.on {
-  opacity: 1;
-}
-.d-blur path {
-  fill: rgba(150, 235, 245, 0.045);
-}
 .d-ring circle {
   fill: none;
   stroke: transparent;

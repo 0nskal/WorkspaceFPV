@@ -15,7 +15,7 @@ import { MSP } from '../serial/msp';
 import { escapeHtml } from '../ui/dom';
 import { t, type Key } from '../i18n';
 import { icon } from '../ui/icons';
-import { droneArt, MOTORS, spinProps } from '../ui/art-drone';
+import { droneArt, MOTORS } from '../ui/art-drone';
 import { motorArrow, spinsCw } from './esc-quad';
 import { directionBlock, setMotorDirection } from '../bf/dshot';
 import './motors-basic.css';
@@ -38,7 +38,6 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
   let spinEnd = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
   let inflight = false;
-  let stopSpinArt: (() => void) | null = null;
   const results: Result[] = [0, 1, 2, 3].map(() => ({ at: null, dir: null }));
   let shownConn = '';
   let lastReady = '';
@@ -225,7 +224,6 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
   }
 
   function renderOn(): void {
-    stopSpinArt?.();
     el.innerHTML = `<div class="w-page mb">
       <h1 class="w-h1">${t('simple.nav.motors')}</h1>
       <p class="w-lead">${t('simple.motors.lead')}</p>
@@ -234,8 +232,6 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
         <section class="w-card mb-panel" data-mb-panel aria-live="polite"></section>
       </div>
     </div>`;
-    const art = el.querySelector('.d-stage');
-    if (art) stopSpinArt = spinProps(art, () => [0, 1, 2, 3].map((i) => (i === spinning ? 40 : 0)));
     paintPanel();
   }
 
@@ -246,11 +242,7 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
     if (key !== shownConn) {
       shownConn = key;
       if (key === 'on') renderOn();
-      else {
-        stopSpinArt?.();
-        stopSpinArt = null;
-        renderOff();
-      }
+      else renderOff();
     } else if (key === 'on' && spinning === null) paintPanel();
   }
 
@@ -365,7 +357,6 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
 
   return () => {
     stop();
-    stopSpinArt?.();
     off();
     offT();
     window.removeEventListener('keydown', onKey, true);

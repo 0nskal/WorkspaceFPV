@@ -68,7 +68,7 @@
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/power.png" alt="Power: cell voltage bar with warning thresholds and a battery render"><br><sub><b>Power.</b> Cell voltage against the warning and minimum thresholds you set.</sub></td>
-    <td width="50%"><img src="docs/screenshots/config.png" alt="Configuration: props-in and props-out renders and the arming angle diagram"><br><sub><b>Configuration.</b> Props in or out shown on a render, arming angle on a diagram.</sub></td>
+    <td width="50%"><img src="docs/screenshots/config.png" alt="Configuration: arming angle diagram"><br><sub><b>Configuration.</b> Arming angle on a diagram. Props in or out are picked on the Motors tab.</sub></td>
   </tr>
 </table>
 
@@ -116,13 +116,13 @@ The Windows version updates from inside the app (**Settings → Updates**); the 
 
 - **Setup:** firmware and board info, live attitude, sensors, arming status, calibration, reboot to DFU/MSC, reset.
 - **Ports:** UART functions and baud rates.
-- **Configuration:** mixer, board alignment, accelerometer trim, PID loop, features, beepers, arming, names.
+- **Configuration:** board alignment, accelerometer trim, PID loop, features, beepers, arming, names.
 - **Power & Battery:** live voltage and current, meter sources and scales, cell limits, voltage scale calculator.
 - **Failsafe:** guard time, procedure, per-channel fallback values.
 - **Receiver:** provider, channel map, RSSI channel, deadbands, RC smoothing, live channel bars and ELRS link quality.
 - **Modes:** AUX ranges for every flight mode with a live channel marker and the modes the FC reports as active.
 - **PID Tuning:** PID/D Max/feedforward per profile, rates for all five rate types with live curves, throttle curve, filters with a frequency-response sketch.
-- **Motors:** protocol, bidirectional DShot, idle, motor poles, direction, live ESC telemetry (RPM, temperature, voltage, current), motor test with safety lock.
+- **Motors:** mixer, props in or out (picked on a render), protocol, bidirectional DShot, idle, motor poles, direction, live ESC telemetry (RPM, temperature, voltage, current), motor test with safety lock.
 - **OSD:** drag-and-drop layout per profile, warnings, statistics, units and alarms.
 - **GPS:** configuration, satellite table, a real map (Esri tiles, no key) with the home point and the drone.
 - **Blackbox:** logging device, rate and debug mode, flash usage, download (fast jumbo MSP frames), erase, mass-storage mode; a downloaded log opens straight in Autotune.

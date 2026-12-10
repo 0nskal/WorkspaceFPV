@@ -2,6 +2,10 @@
 
 English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 
+## 1.5.2 – 2026-12-10
+
+- **Prop direction moved to the Motors tab.** Props-in and props-out are picked on two render cards in Motors: in Expert mode inside the Model type panel (saved with the footer Save), in Basic mode on their own card with "Save and reboot" and a confirmation. The Configuration tab no longer shows or writes the mixer and prop direction; it keeps the arming angle diagram.
+
 ## 1.5.1 – 2026-12-10
 
 - **Real 3D quad in Setup.** The Attitude panel uses the Three.js 3D freestyle quad model matching the Drone screen render (carbon X-truss frame, purple stack rings, copper motor windings, stationary teal 3-blade props, XT60, antennas and FPV camera) instead of a flat 2D tilted image.
@@ -139,6 +143,10 @@ English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 ---
 
 # Historia zmian
+
+## 1.5.2 – 2026-12-10
+
+- **Kierunek śmigieł przeniesiony do zakładki Silniki.** Props in albo props out wybierasz na dwóch kafelkach z renderem w Silnikach: w trybie Ekspert w panelu Typ modelu (zapis przyciskiem Zapisz na dole), w trybie Podstawowym na osobnej karcie z przyciskiem „Zapisz i zrestartuj” i potwierdzeniem. Zakładka Konfiguracja nie pokazuje już i nie zapisuje miksera ani kierunku śmigieł; został w niej schemat kąta uzbrajania.
 
 ## 1.5.1 – 2026-12-10
 

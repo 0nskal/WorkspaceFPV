@@ -61,7 +61,7 @@
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/power.png" alt="Zasilanie: pasek napięcia celi z progami ostrzeżeń i render baterii"><br><sub><b>Zasilanie.</b> Napięcie celi na tle ustawionych progów ostrzeżenia i minimum.</sub></td>
-    <td width="50%"><img src="docs/screenshots/config.png" alt="Konfiguracja: rendery śmigieł do środka i na zewnątrz oraz schemat kąta uzbrajania"><br><sub><b>Konfiguracja.</b> Śmigła do środka albo na zewnątrz na renderze, kąt uzbrajania na schemacie.</sub></td>
+    <td width="50%"><img src="docs/screenshots/config.png" alt="Konfiguracja: schemat kąta uzbrajania"><br><sub><b>Konfiguracja.</b> Kąt uzbrajania na schemacie. Kierunek śmigieł wybierasz w zakładce Silniki.</sub></td>
   </tr>
 </table>
 
@@ -109,13 +109,13 @@ Wersja Windows aktualizuje się z poziomu appki (**Ustawienia → Aktualizacje**
 
 - **Setup:** firmware i płytka, położenie na żywo, czujniki, blokady uzbrojenia, kalibracja, restart do DFU/MSC, reset.
 - **Porty:** funkcje UART i prędkości.
-- **Konfiguracja:** mikser, orientacja płytki, trym akcelerometru, pętla PID, funkcje, beepery, uzbrajanie, nazwy.
+- **Konfiguracja:** orientacja płytki, trym akcelerometru, pętla PID, funkcje, beepery, uzbrajanie, nazwy.
 - **Zasilanie:** napięcie i prąd na żywo, źródła i skale mierników, limity ogniw, kalkulator skali napięcia.
 - **Failsafe:** czas ochronny, procedura, wartości zastępcze kanałów.
 - **Odbiornik:** protokół, mapa kanałów, kanał RSSI, martwe strefy, RC smoothing, paski kanałów na żywo i jakość łącza ELRS.
 - **Tryby:** zakresy AUX dla każdego trybu z podglądem kanału i trybami, które FC zgłasza jako aktywne.
 - **Strojenie PID:** PID/D Max/feedforward per profil, rates dla wszystkich pięciu typów z krzywymi na żywo, krzywa gazu, filtry ze szkicem charakterystyki.
-- **Silniki:** protokół, bidirectional DShot, idle, liczba biegunów, kierunek, telemetria ESC na żywo (RPM, temperatura, napięcie, prąd), test silników z blokadą.
+- **Silniki:** mikser, śmigła do środka albo na zewnątrz (wybór na renderze), protokół, bidirectional DShot, idle, liczba biegunów, kierunek, telemetria ESC na żywo (RPM, temperatura, napięcie, prąd), test silników z blokadą.
 - **OSD:** układ przeciąganiem per profil, ostrzeżenia, statystyki, jednostki i alarmy.
 - **GPS:** konfiguracja, tabela satelitów, prawdziwa mapa (kafelki Esri, bez klucza) z punktem domowym i dronem.
 - **Blackbox:** urządzenie, częstotliwość i tryb debug, zajętość flasha, pobieranie (szybkie ramki jumbo MSP), kasowanie, tryb pamięci masowej; pobrany log od razu otwiera się w Autotune.

@@ -74,6 +74,16 @@
   container-type: size;
   touch-action: none;
 }
+.bf-osd .bf-osd-mid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* middle column and row: faint grey, a bit stronger where they cross */
+.bf-osd .bf-osd-mid i {
+  position: absolute;
+  background: rgba(200, 205, 210, 0.13);
+}
 .bf-osd .bf-osd-chip {
   position: absolute;
   white-space: nowrap;

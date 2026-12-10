@@ -198,3 +198,25 @@
     max-width: 480px;
   }
 }
+
+/* picking the motor that turned: badges on the render and a 2x2 grid laid out like the quad */
+.mb-badge.pick {
+  cursor: pointer;
+}
+.mb-badge.pick circle {
+  stroke: #7cb1ff;
+  stroke-width: 5;
+}
+.mb-badge.pick:hover circle {
+  fill: rgba(124, 177, 255, 0.35);
+}
+.mb-places {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.mb-places .w-btn {
+  justify-content: flex-start;
+  gap: 8px;
+}

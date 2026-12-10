@@ -1,6 +1,7 @@
 /**
- * Motors, Basic mode: a step-by-step motor check on the drone render. One motor at a time spins slowly for a moment,
- * the pilot answers two questions (right motor? right direction?) and gets a plain summary with what to fix.
+ * Motors, Basic mode: a step-by-step motor check on the drone render. One motor output at a time spins slowly for a moment,
+ * the pilot clicks the motor that actually turned (on the drawing or a button), then says if it spins the right way
+ * for that place, and gets a plain summary with what to fix.
  *
  * Safety (same rules as the Expert motor test in esc.ts):
  *   - nothing spins until "Props are off" is switched on, a battery is connected and the FC is not armed;
@@ -22,11 +23,10 @@ import './motors-basic.css';
 const SPIN_PCT = 8;
 const SPIN_MS = 2500;
 const TICK_MS = 100;
-/** Angle pointing away from the frame centre, per BF motor (SVG degrees, y down). */
-type Which = 'ok' | 'other' | 'none';
 type Dir = 'ok' | 'wrong';
 interface Result {
-  which: Which | null;
+  /** Place (0..3, Betaflight numbering) of the motor that turned when this output spun; 'none' = nothing turned. */
+  at: number | 'none' | null;
   dir: Dir | null;
 }
 
@@ -39,7 +39,7 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
   let timer: ReturnType<typeof setInterval> | null = null;
   let inflight = false;
   let stopSpinArt: (() => void) | null = null;
-  const results: Result[] = [0, 1, 2, 3].map(() => ({ which: null, dir: null }));
+  const results: Result[] = [0, 1, 2, 3].map(() => ({ at: null, dir: null }));
   let shownConn = '';
   let lastReady = '';
   // per motor: how many times the direction was changed (odd = REVERSED was sent last, even = NORMAL)
@@ -100,15 +100,27 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
   /* ---------------- drawing ---------------- */
   const arrowSvg = (i: number, cls: string) => motorArrow(i, propsOut(), cls);
 
+  const isGood = (r: Result, i: number) => r.at === i && r.dir === 'ok';
+  const isBad = (r: Result, i: number) => r.at === 'none' || (typeof r.at === 'number' && r.at !== i) || r.dir === 'wrong';
+  /** While a motor is being checked: can the pilot point at the motor that turned? */
+  const picking = () => typeof step === 'number' && (spunOnce || spinning !== null);
+
   function overlay(): string {
+    if (typeof step === 'number') {
+      // no hint which motor should turn: the pilot points at the one that did
+      const at = results[step]!.at;
+      const pick = picking();
+      return MOTORS.map((m, p) => {
+        const cls = at === p ? 'cur' : pick ? 'pick' : 'idle';
+        const badge = `<g class="mb-badge ${cls}"${pick ? ` data-at="${p}"` : ''} transform="translate(${m.x} ${m.y})"><circle r="40"/><text text-anchor="middle" y="11">${p + 1}</text></g>`;
+        return `${at === p ? arrowSvg(p, 'cur') : ''}${badge}`;
+      }).join('');
+    }
     return MOTORS.map((m, i) => {
       const r = results[i]!;
-      const bad = r.which === 'other' || r.which === 'none' || r.dir === 'wrong';
-      const good = r.which === 'ok' && r.dir === 'ok';
-      const cur = step === i;
-      const cls = cur ? 'cur' : bad ? 'bad' : good ? 'good' : 'idle';
+      const cls = step === 'done' ? (isBad(r, i) ? 'bad' : isGood(r, i) ? 'good' : 'idle') : 'idle';
       const badge = `<g class="mb-badge ${cls}" transform="translate(${m.x} ${m.y})"><circle r="40"/><text text-anchor="middle" y="11">${i + 1}</text></g>`;
-      return `${cur || step === 'done' || step === 'check' ? arrowSvg(i, cls) : ''}${badge}`;
+      return `${arrowSvg(i, cls)}${badge}`;
     }).join('');
   }
 
@@ -137,29 +149,33 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
       spinning !== null
         ? `<button class="w-btn big mb-stop" data-act="stop">${icon('stop', 18)}${t('simple.motors.stop')}</button>`
         : `<button class="w-btn primary big" data-act="spin" ${ready() ? '' : 'disabled'}>${icon('play', 18)}${escapeHtml(t(spunOnce ? 'simple.motors.spinAgain' : 'simple.motors.spin', { n: i + 1 }))}</button>`;
-    const q1 = spunOnce
-      ? `<div class="mb-q"><p>${escapeHtml(t('simple.motors.q1', { n: i + 1 }))}</p><div class="mb-a">
-          <button class="w-btn${r.which === 'ok' ? ' on' : ''}" data-which="ok">${t('simple.motors.yes')}</button>
-          <button class="w-btn${r.which === 'other' ? ' on' : ''}" data-which="other">${t('simple.motors.other')}</button>
-          <button class="w-btn${r.which === 'none' ? ' on' : ''}" data-which="none">${t('simple.motors.none')}</button></div></div>`
+    // buttons laid out like the quad seen from above: front left, front right / rear left, rear right
+    const placeBtn = (p: number) =>
+      `<button class="w-btn${r.at === p ? ' on' : ''}" data-at="${p}"><b>${p + 1}</b> ${escapeHtml(posName(p))}</button>`;
+    const q1 = picking()
+      ? `<div class="mb-q"><p>${escapeHtml(t('simple.motors.q1'))}</p>
+          <div class="mb-places">${[3, 1, 2, 0].map(placeBtn).join('')}</div>
+          <div class="mb-a"><button class="w-btn${r.at === 'none' ? ' on' : ''}" data-at="none">${t('simple.motors.none')}</button></div></div>`
       : '';
+    const at = r.at;
+    const moved = typeof at === 'number' && at !== i ? `<p class="w-note warn">${escapeHtml(t('simple.motors.moved', { p: at + 1, n: i + 1 }))}</p>` : '';
     const q2 =
-      spunOnce && r.which === 'ok'
-        ? `<div class="mb-q"><p>${escapeHtml(t('simple.motors.q2', { dir: dirName(i) }))}</p><div class="mb-a">
+      spunOnce && typeof at === 'number'
+        ? `${moved}<div class="mb-q"><p>${escapeHtml(t('simple.motors.q2', { dir: dirName(at) }))}</p><div class="mb-a">
           <button class="w-btn${r.dir === 'ok' ? ' on' : ''}" data-dir="ok">${t('simple.motors.yes')}</button>
           <button class="w-btn${r.dir === 'wrong' ? ' on' : ''}" data-dir="wrong">${t('simple.motors.no')}</button></div></div>`
         : '';
     const block = directionBlock(ctx);
     const fix =
-      spunOnce && r.which === 'ok' && r.dir === 'wrong'
+      spunOnce && typeof at === 'number' && r.dir === 'wrong'
         ? `<div class="mb-q mb-flip"><p>${escapeHtml(t('simple.motors.flipLead'))}</p>
           ${block && block !== 'notConnected' ? `<p class="w-note warn">${escapeHtml(t(`simple.motors.flipBlock_${block}` as Key))}</p>` : ''}
           <div class="mb-a"><button class="w-btn primary" data-act="flip" ${block || flipping ? 'disabled' : ''}>${escapeHtml(t(flips[i]! ? 'simple.motors.flipAgain' : 'simple.motors.flip'))}</button>
           <button class="w-btn quiet" data-act="skip">${t('simple.motors.flipSkip')}</button></div></div>`
         : '';
     return `<p class="mb-step">${escapeHtml(t('simple.motors.stepOf', { n: i + 1 }))}</p>
-      <h2 class="w-h2">${escapeHtml(t('simple.motors.stepHead', { n: i + 1, pos: posName(i) }))}</h2>
-      <p class="mb-lead">${escapeHtml(t('simple.motors.stepLead', { dir: dirName(i) }))}</p>
+      <h2 class="w-h2">${escapeHtml(t('simple.motors.stepHead', { n: i + 1 }))}</h2>
+      <p class="mb-lead">${escapeHtml(t('simple.motors.stepLead', { n: i + 1 }))}</p>
       <div class="mb-spin">${spinBtn}</div>
       ${!ready() && spinning === null ? `<p class="w-note warn">${t('simple.motors.notReady')}</p>` : ''}
       ${q1}${q2}${fix}`;
@@ -168,15 +184,18 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
   function doneHtml(): string {
     const rows = results
       .map((r, i) => {
-        const key: Key =
-          r.which === 'none' ? 'simple.motors.resNone' : r.which === 'other' ? 'simple.motors.resOther' : r.dir === 'wrong' ? 'simple.motors.resDir' : 'simple.motors.resOk';
-        const ok = key === 'simple.motors.resOk';
-        return `<li class="${ok ? 'ok' : 'bad'}">${icon(ok ? 'check' : 'x', 16)}<span><b>${escapeHtml(t('simple.motors.motorN', { n: i + 1 }))}</b> ${escapeHtml(t(key))}</span></li>`;
+        const at = r.at;
+        let text: string;
+        if (at === 'none' || at === null) text = t('simple.motors.resNone');
+        else if (at !== i) text = t('simple.motors.resAt', { p: at + 1, pos: posName(at) }) + (r.dir === 'wrong' ? ` ${t('simple.motors.resDirAlso')}` : '');
+        else text = t(r.dir === 'wrong' ? 'simple.motors.resDir' : 'simple.motors.resOk');
+        const ok = isGood(r, i);
+        return `<li class="${ok ? 'ok' : 'bad'}">${icon(ok ? 'check' : 'x', 16)}<span><b>${escapeHtml(t('simple.motors.motorN', { n: i + 1 }))}</b> ${escapeHtml(text)}</span></li>`;
       })
       .join('');
-    const anyOther = results.some((r) => r.which === 'other');
-    const anyNone = results.some((r) => r.which === 'none');
-    const anyDir = results.some((r) => r.which === 'ok' && r.dir === 'wrong');
+    const anyOther = results.some((r, i) => typeof r.at === 'number' && r.at !== i);
+    const anyNone = results.some((r) => r.at === 'none' || r.at === null);
+    const anyDir = results.some((r) => typeof r.at === 'number' && r.dir === 'wrong');
     const allOk = !anyOther && !anyNone && !anyDir;
     const fixes = [anyOther ? t('simple.motors.fixOrder') : '', anyNone ? t('simple.motors.fixNone') : '', anyDir ? t('simple.motors.fixDir') : ''].filter(Boolean);
     return `<h2 class="w-h2">${allOk ? t('simple.motors.allOk') : t('simple.motors.someBad')}</h2>
@@ -261,20 +280,27 @@ export function mountMotorsBasic(el: HTMLElement, ctx: AppContext): () => void {
     if (act === 'stop') return stop();
     if (act === 'restart') {
       stop();
-      results.forEach((r) => ((r.which = null), (r.dir = null)));
+      results.forEach((r) => ((r.at = null), (r.dir = null)));
       step = 'check';
       return paintPanel();
     }
     if (act === 'ask') {
-      const bad = results.map((r, i) => (r.which === 'ok' && r.dir === 'ok' ? '' : `M${i + 1}: ${r.which === 'ok' ? 'wrong direction' : r.which}`)).filter(Boolean);
+      const bad = results
+        .map((r, i) => {
+          if (isGood(r, i)) return '';
+          if (typeof r.at !== 'number') return `M${i + 1}: did not spin`;
+          const parts = [r.at !== i ? `spins the motor in place ${r.at + 1}` : '', r.dir === 'wrong' ? 'wrong direction' : ''].filter(Boolean);
+          return `M${i + 1}: ${parts.join(', ')}`;
+        })
+        .filter(Boolean);
       return ctx.askAi(t('simple.motors.askQ', { list: bad.join(', ') }));
     }
-    const which = tg.closest<HTMLElement>('[data-which]')?.dataset.which as Which | undefined;
-    if (which && typeof step === 'number') {
+    const atRaw = tg.closest<Element>('[data-at]')?.getAttribute('data-at');
+    if (atRaw != null && typeof step === 'number' && picking()) {
       stop();
-      results[step]!.which = which;
+      results[step]!.at = atRaw === 'none' ? 'none' : Number(atRaw);
       results[step]!.dir = null;
-      if (which !== 'ok') return next();
+      if (atRaw === 'none') return next();
       return paintPanel();
     }
     const dir = tg.closest<HTMLElement>('[data-dir]')?.dataset.dir as Dir | undefined;

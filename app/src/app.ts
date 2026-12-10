@@ -348,7 +348,7 @@ export function createApp(root: HTMLElement): AppContext {
 
   function expertSwitchHtml(): string {
     const on = currentMode(settings) === 'expert';
-    return `<button type="button" class="w-expert" role="switch" aria-checked="${on}" data-act="expert"><span>${t('simple.nav.expert')}</span><span class="w-toggle" aria-hidden="true"></span></button>`;
+    return `<button type="button" class="w-expert" role="switch" aria-checked="${on}" data-act="expert"><span>${t('simple.nav.expert')} <small>${t('simple.nav.expertHint')}</small></span><span class="w-toggle" aria-hidden="true"></span></button>`;
   }
 
   /** (Re)builds the whole shell: sidebar (bottom tab bar on phones), connection block, empty screen area. Called on start and on language change. */
@@ -361,12 +361,12 @@ export function createApp(root: HTMLElement): AppContext {
           <div class="w-conn" aria-live="polite"></div>
           <button class="w-btn quiet w-top-set" data-act="settings" aria-label="${t('simple.nav.settings')}">${icon('settings', 20)}</button>
         </div>
+        ${expertSwitchHtml()}
         <nav class="nav" aria-label="${t('shell.tabsAria')}">${navHtml()}</nav>
         <div class="w-rail-foot">
           <button class="w-btn quiet" data-act="drawer">${icon('chat', 18)}${t('simple.nav.assistant')}</button>
           <button class="w-btn quiet" data-act="search">${icon('search', 18)}${t('simple.nav.search')}</button>
           <button class="w-btn quiet" data-act="settings">${icon('settings', 18)}${t('simple.nav.settings')}</button>
-          ${expertSwitchHtml()}
         </div>
       </aside>
       <div class="body"><main class="screen" id="screen"></main></div>

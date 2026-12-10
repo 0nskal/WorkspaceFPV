@@ -720,6 +720,19 @@ body {
 }
 .w-expert {
   text-align: left;
+  border: 1px solid var(--w-line);
+}
+.w-expert small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--w-ink-3);
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  .w-rail > .w-expert {
+    display: none;
+  }
 }
 .w-rail .nav a svg.i,
 .w-rail .nav a.on svg.i {

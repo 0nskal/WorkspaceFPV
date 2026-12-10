@@ -79,6 +79,14 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
 
   const itemName = (i: number) => (OSD_ITEMS[i] ? t(`bfOsd.item.${OSD_ITEMS[i]!.key}` as K) : t('bfOsd.itemN', { n: i }));
   const grid = (): OsdGrid => gridFor(edit?.video ?? 1, canvas);
+  /** Faint grey middle column and row (two cells wide on an even grid), so centring an element is easy. */
+  const centerHtml = (g: OsdGrid): string => {
+    const band = (n: number) => (n % 2 ? { from: (n - 1) / 2, size: 1 } : { from: n / 2 - 1, size: 2 });
+    const c = band(g.cols);
+    const r = band(g.rows);
+    const pc = (v: number, n: number) => ((v / n) * 100).toFixed(3);
+    return `<div class="bf-osd-mid" aria-hidden="true"><i style="left:${pc(c.from, g.cols)}%;width:${pc(c.size, g.cols)}%;top:0;bottom:0"></i><i style="top:${pc(r.from, g.rows)}%;height:${pc(r.size, g.rows)}%;left:0;right:0"></i></div>`;
+  };
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0));
 
   /** Decodes the OSD layout the Betaflight store read; false when the FC has no OSD (or did not answer). */
@@ -217,7 +225,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         <div class="bf-osd-cols">
           <div class="bf-osd-colL">${elementsPanel()}</div>
           <div class="bf-osd-stage"><section class="bf-panel"><header><span class="bf-legend">${t('bfOsd.previewHead')}</span></header>
-            <div class="bf-osd-frame"><div class="bf-osd-grid" style="aspect-ratio:${(edit?.video ?? 1) === 3 ? '16 / 9' : '4 / 3'};--cols:${g.cols};--rows:${g.rows}">${chips()}</div></div>
+            <div class="bf-osd-frame"><div class="bf-osd-grid" style="aspect-ratio:${(edit?.video ?? 1) === 3 ? '16 / 9' : '4 / 3'};--cols:${g.cols};--rows:${g.rows}">${centerHtml(g)}${chips()}</div></div>
             <p class="bf-osd-note">${t('bfOsd.dragNote')}</p></section></div>
           <div class="bf-osd-colR">${settingsPanels()}${warningsPanel()}${statsPanel()}</div>
         </div>

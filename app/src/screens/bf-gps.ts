@@ -181,7 +181,7 @@ function startLive(el: HTMLElement, ctx: AppContext): () => void {
   let dead = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  // Betaflight layout: configuration + signal table on the left, facts on the right, the map across the full width
+  // configuration + signal table on the left, facts and the map under them on the right (the column was empty below the facts)
   const grid = el.querySelector<HTMLElement>('.bf-grid');
   if (grid && grid.children.length === 4) {
     const [a, b, c, d] = [...grid.children] as HTMLElement[];
@@ -189,9 +189,8 @@ function startLive(el: HTMLElement, ctx: AppContext): () => void {
     const right = document.createElement('div');
     left.className = right.className = 'gp-col';
     left.append(a!, b!);
-    right.append(c!);
-    d!.classList.add('gp-wide');
-    grid.append(left, right, d!);
+    right.append(c!, d!);
+    grid.append(left, right);
   }
 
   const q = <T extends Element>(s: string) => el.querySelector<T>(s);

@@ -346,6 +346,24 @@ export function createApp(root: HTMLElement): AppContext {
     });
   }
 
+  /** Assistant card near the top of the sidebar: opens the panel, and says what is needed when no AI is set up yet. */
+  function renderAiCard(): void {
+    const box = root.querySelector<HTMLElement>('[data-ai-card]');
+    if (!box) return;
+    const ready = ctx.ai.ready();
+    const off = store.get().conn === 'disconnected';
+    const sub = !ready ? t('simple.aiCard.subNoKey') : off ? t('simple.aiCard.subOff') : t('simple.aiCard.sub');
+    box.innerHTML = `<button type="button" class="w-ai-main" data-act="drawer" aria-pressed="${drawerVisible()}" ${off ? 'disabled' : ''}>${icon('chat', 18)}<span><b>${t('simple.aiCard.title')}</b><small>${escapeHtml(sub)}</small></span></button>
+      ${ready ? '' : `<button type="button" class="w-ai-how" data-act="ai-how">${t('simple.aiCard.how')}${icon('arrowRight', 14)}</button>`}`;
+  }
+
+  async function aiHowTo(): Promise<void> {
+    const go = await confirmDialog({ title: t('simple.aiCard.howTitle'), body: t('simple.aiCard.howBody'), confirmText: t('simple.aiCard.howOpen'), cancelText: t('simple.aiCard.howClose') });
+    if (!go) return;
+    ctx.navigate('ustawienia');
+    setTimeout(() => document.getElementById('ai')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+  }
+
   function expertSwitchHtml(): string {
     const on = currentMode(settings) === 'expert';
     return `<button type="button" class="w-expert" role="switch" aria-checked="${on}" data-act="expert"><span>${t('simple.nav.expert')} <small>${t('simple.nav.expertHint')}</small></span><span class="w-toggle" aria-hidden="true"></span></button>`;
@@ -361,10 +379,10 @@ export function createApp(root: HTMLElement): AppContext {
           <div class="w-conn" aria-live="polite"></div>
           <button class="w-btn quiet w-top-set" data-act="settings" aria-label="${t('simple.nav.settings')}">${icon('settings', 20)}</button>
         </div>
+        <div class="w-ai" data-ai-card></div>
         ${expertSwitchHtml()}
         <nav class="nav" aria-label="${t('shell.tabsAria')}">${navHtml()}</nav>
         <div class="w-rail-foot">
-          <button class="w-btn quiet" data-act="drawer">${icon('chat', 18)}${t('simple.nav.assistant')}</button>
           <button class="w-btn quiet" data-act="search">${icon('search', 18)}${t('simple.nav.search')}</button>
           <button class="w-btn quiet" data-act="settings">${icon('settings', 18)}${t('simple.nav.settings')}</button>
         </div>
@@ -434,12 +452,7 @@ export function createApp(root: HTMLElement): AppContext {
       document.body.classList.remove('has-hot');
     }
     bodyEl.classList.toggle('with-drawer', show);
-    // the panel button only makes sense once connected
-    const btn = root.querySelector<HTMLElement>('[data-act="drawer"]');
-    if (btn) {
-      btn.hidden = store.get().conn === 'disconnected' || current === 'ustawienia';
-      btn.setAttribute('aria-pressed', String(show));
-    }
+    renderAiCard();
   }
 
   function mountScreen(): void {
@@ -578,7 +591,9 @@ export function createApp(root: HTMLElement): AppContext {
     else if (act === 'disconnect') void disconnect();
     else if (act === 'search') search();
     else if (act === 'to-expert') setMode('expert');
+    else if (act === 'ai-how') void aiHowTo();
     else if (act === 'drawer') {
+      if (!ctx.ai.ready()) return void aiHowTo();
       drawerOpen = !drawerOpen;
       syncLayout();
     }
@@ -621,11 +636,14 @@ export function createApp(root: HTMLElement): AppContext {
   settings.subscribe(() => {
     applyModeAttrs(settings);
     applyTheme(settings);
+    renderAiCard();
   });
   initTips();
 
   buildShell();
   renderBar();
+  renderAiCard();
+  store.subscribe(renderAiCard);
   mountScreen();
   window.workspacefpv?.setLanguage?.(getLang());
 

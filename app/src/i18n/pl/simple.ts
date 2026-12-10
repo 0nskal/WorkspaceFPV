@@ -5,6 +5,7 @@ export const plSimple: typeof enSimple = {
   nav: {
     setupHead: 'Ustawienia drona',
     tab_bf_modes: 'Tryby lotu',
+    tab_setup: 'Setup i kalibracja',
     tab_ports: 'Porty',
     tab_config: 'Konfiguracja',
     tab_osd: 'OSD',
@@ -235,6 +236,24 @@ export const plSimple: typeof enSimple = {
     reversed: 'Odwrócony',
     confirm: 'Silnik {n}: ustawić kierunek „{dir}”?',
     needRisk: 'Najpierw włącz „Rozumiem zagrożenia” w teście silników (śmigła zdjęte).',
+  },
+  aiCard: {
+    title: 'Asystent AI',
+    sub: 'Nie wiesz czegoś? Zapytaj.',
+    subOff: 'Działa po podłączeniu drona.',
+    subNoKey: 'Podpowie, gdy czegoś nie wiesz.',
+    how: 'Potrzebny klucz do Twojego AI. Jak?',
+    howTitle: 'Jak włączyć asystenta',
+    howBody: `<p>Asystent widzi konfigurację Twojego drona i odpowiada na pytania, gdy czegoś nie jesteś pewny. Korzysta z Twojego własnego AI, więc wystarczy jedno z poniższych:</p>
+      <ol class="w-ai-steps">
+        <li><b>Gemini, za darmo.</b> Wejdź na <code>aistudio.google.com</code>, zaloguj się kontem Google, kliknij „Get API key”, potem „Create API key” i skopiuj klucz.</li>
+        <li><b>Claude Code.</b> Jeśli masz go zainstalowanego i zalogowanego, aplikacja na komputerze użyje go bez żadnego klucza.</li>
+        <li><b>Ollama, za darmo i offline.</b> Zainstaluj Ollama z <code>ollama.com</code> i pobierz model, np. <code>ollama pull llama3.2</code>.</li>
+        <li><b>Anthropic API, płatne.</b> Klucz utworzysz na <code>console.anthropic.com</code> w zakładce API Keys.</li>
+      </ol>
+      <p>Potem otwórz Ustawienia → Asystent AI, wybierz dostawcę, wklej klucz, kliknij Test i Zapisz. Klucz zostaje na tym komputerze i trafia tylko do wybranego dostawcy.</p>`,
+    howOpen: 'Otwórz Ustawienia',
+    howClose: 'Zamknij',
   },
   radio: {
     title: 'Aparatura',

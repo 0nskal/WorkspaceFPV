@@ -12,7 +12,7 @@ import { escapeHtml } from '../ui/dom';
 import { intro, tip, type TipKey } from '../ui/tip';
 import { modelSvg, updateModel } from './bf-setup-model';
 import './bf-setup.css';
-import { mountAttitudeModel, type AttitudeModel } from './bf-setup-3d';
+import droneImg from '../assets/img/drone-top.webp';
 
 const K = (k: string) => `bfSetup.${k}` as Key;
 const ATTITUDE: BfCommand<D.Attitude> = { code: C.ATTITUDE, decode: (p) => D.decodeAttitude(p) };
@@ -112,30 +112,9 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     return `${real.length === 0 ? `<p class="su-ok">${escapeHtml(t(K('armOk')))}</p>` : ''}${items ? `<ul class="su-flags">${items}</ul>` : ''}${st.rebootRequired ? `<div class="v1-note">${escapeHtml(t(K('rebootReq')))}</div>` : ''}<p class="su-small">${escapeHtml(t(K('armWorkspaceFPV')))}</p>`;
   }
 
-  /** 3D quad (three.js, loaded on demand); null while loading or when WebGL is missing (the SVG drawing stays). */
-  let model3d: AttitudeModel | null = null;
-  let model3dGen = 0;
-  function drop3d(): void {
-    model3dGen++;
-    model3d?.destroy();
-    model3d = null;
-  }
-  function mount3d(): void {
-    const host = el.querySelector<HTMLElement>('.bf-su-attitude');
-    if (!host) return;
-    const gen = ++model3dGen;
-    void mountAttitudeModel(host).then((m) => {
-      if (!m) return;
-      if (gen !== model3dGen || !host.isConnected) return m.destroy();
-      model3d = m;
-      host.classList.add('has-3d');
-    });
-  }
-
   function render(): void {
     const s = ctx.state.get();
     stopPoll();
-    drop3d();
     if (s.conn !== 'connected' || !ctx.bf.store.isReady()) {
       el.innerHTML = `<div class="bf-tab"><header class="bf-head"><h2>${escapeHtml(t(K('title')))}</h2></header><div class="bf-empty"><p>${escapeHtml(t(s.conn === 'connected' ? 'bfCore.loading' : 'bfCore.needConnect'))}</p>${s.conn === 'disconnected' ? `<button class="btn light" data-su="demo">${escapeHtml(t('start.demo'))}</button>` : ''}</div></div>`;
       return;
@@ -153,7 +132,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       <header class="bf-head"><h2>${escapeHtml(t(K('title')))}</h2><button class="btn ghost bf-ask" data-su="ask">${escapeHtml(t('bfCore.askAi'))}</button></header>
       <div class="bf-body">${intro('tips.setup.intro')}
         <section class="bf-panel su-model"><header><span class="bf-legend">${escapeHtml(t(K('gAttitude')))} ${tip('tips.setup.attitude')}</span><small>${escapeHtml(t(K('modelNote')))}</small></header>
-          <div class="bf-su-attitude">${modelSvg()}
+          <div class="bf-su-attitude has-photo">${modelSvg()}<div class="su-photo-wrap" aria-hidden="true"><img class="su-photo" data-su-photo src="${droneImg}" alt="" draggable="false" /></div>
             <div class="su-angles"><div><small>${escapeHtml(t(K('yaw')))}</small><b class="mono" data-att="heading">0°</b></div><div><small>${escapeHtml(t(K('pitch')))}</small><b class="mono" data-att="pitch">0.0°</b></div><div><small>${escapeHtml(t(K('roll')))}</small><b class="mono" data-att="roll">0.0°</b></div></div>
             <div class="su-inst" aria-hidden="true">
               <svg viewBox="-50 -50 100 100" class="su-horizon"><defs><clipPath id="su-hclip"><circle r="46"/></clipPath></defs><g clip-path="url(#su-hclip)"><g data-horizon><rect x="-120" y="-160" width="240" height="160" fill="#1d3a52"/><rect x="-120" y="0" width="240" height="160" fill="#3a2a17"/><path d="M-120 0H120" stroke="#dceff8" stroke-width="1.5"/></g></g><circle r="46" fill="none" stroke="#5b7385" stroke-width="2"/><path d="M-22 0h14M8 0h14M0 -2v4" stroke="#e0a82e" stroke-width="2.4"/></svg>
@@ -164,7 +143,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
           <section class="bf-panel"><header><span class="bf-legend">${escapeHtml(t(K('gSystemInfo')))}</span></header><div data-part="system">${system()}</div></section>
           <section class="bf-panel" data-level="expert"><header><span class="bf-legend">${escapeHtml(t(K('gSensors')))} ${tip('tips.setup.sensors')}</span></header><div data-part="sensors">${sensors()}</div></section>
           <section class="bf-panel" data-level="expert"><header><span class="bf-legend">${escapeHtml(t(K('gInfo')))}</span></header><div data-part="info">${info()}</div>
-            <div class="su-btns">${btn('dfu', t(K('dfuBtn')), t(K('dfuText')), 'amber', false, 'tips.setup.dfu', true)}${btn('reset', t(K('resetBtn')), t(K('resetText')), 'danger', false, 'tips.setup.reset')}</div></section>
+            <div class="su-btns">${btn('dfu', t(K('dfuBtn')), t(K('dfuText')), 'amber', false, 'tips.setup.dfu', true)}${btn('reset', t(K('resetBtn')), t(K('resetText')), 'danger', false, 'tips.setup.reset', true)}</div></section>
           <section class="bf-panel"><header><span class="bf-legend">${escapeHtml(t(K('gCal')))}</span></header><div class="su-btns">
             ${needsAcc ? `<div class="v1-warn">${escapeHtml(t(K('accNeeds')))}</div>` : ''}
             ${btn('acc', t(K('accBtn')), t(K('accText')), needsAcc ? 'amber' : 'ghost', false, 'tips.setup.accCal')}
@@ -177,7 +156,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         </div>
         <section class="bf-panel su-arming"><header><span class="bf-legend">${escapeHtml(t(K('gArming')))} ${tip('tips.setup.arming')}</span></header><div data-part="arming">${arming()}</div></section>
       </div></div>`;
-    mount3d();
     startPoll();
   }
 
@@ -204,7 +182,9 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         .read(ATTITUDE)
         .then((a) => {
           if (!a || !el.isConnected) return;
-          if (model3d) model3d.set(a.rollDeg, a.pitchDeg, a.headingDeg);
+          // the render from the Drone screen, seen from above: nose up brings the front edge closer, roll right dips the right edge
+          const photo = el.querySelector<HTMLElement>('[data-su-photo]');
+          if (photo) photo.style.transform = `perspective(1100px) rotateZ(${a.headingDeg.toFixed(1)}deg) rotateX(${(-a.pitchDeg).toFixed(1)}deg) rotateY(${a.rollDeg.toFixed(1)}deg)`;
           else updateModel(svg, a.rollDeg, a.pitchDeg, a.headingDeg);
           const set = (k: string, v: string) => {
             const e = el.querySelector<HTMLElement>(`[data-att="${k}"]`);
@@ -329,7 +309,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     offB();
     offT();
     stopPoll();
-    drop3d();
     if (magTimer) clearInterval(magTimer);
   };
 };

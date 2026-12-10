@@ -3,6 +3,7 @@ export const enSimple = {
   nav: {
     setupHead: 'Drone settings',
     tab_bf_modes: 'Flight modes',
+    tab_setup: 'Setup and calibration',
     tab_ports: 'Ports',
     tab_config: 'Configuration',
     tab_osd: 'OSD',
@@ -233,6 +234,24 @@ export const enSimple = {
     reversed: 'Reversed',
     confirm: 'Motor {n}: set the direction to "{dir}"?',
     needRisk: 'First switch on "I understand the risks" in the motor test (props off).',
+  },
+  aiCard: {
+    title: 'AI assistant',
+    sub: 'Not sure about something? Ask.',
+    subOff: 'Works once a drone is connected.',
+    subNoKey: 'Helps when you are not sure about something.',
+    how: 'Needs a key to your own AI. How?',
+    howTitle: 'How to turn on the assistant',
+    howBody: `<p>The assistant sees your drone's configuration and answers questions when you are not sure about something. It uses your own AI, so one of these is enough:</p>
+      <ol class="w-ai-steps">
+        <li><b>Gemini, free.</b> Go to <code>aistudio.google.com</code>, sign in with a Google account, click "Get API key", then "Create API key" and copy the key.</li>
+        <li><b>Claude Code.</b> If it is installed and signed in, the desktop app uses it without any key.</li>
+        <li><b>Ollama, free and offline.</b> Install Ollama from <code>ollama.com</code> and pull a model, e.g. <code>ollama pull llama3.2</code>.</li>
+        <li><b>Anthropic API, paid.</b> Create a key at <code>console.anthropic.com</code> under API Keys.</li>
+      </ol>
+      <p>Then open Settings → AI assistant, pick the provider, paste the key, click Test and Save. The key stays on this computer and goes only to the provider you picked.</p>`,
+    howOpen: 'Open Settings',
+    howClose: 'Close',
   },
   radio: {
     title: 'Radio',

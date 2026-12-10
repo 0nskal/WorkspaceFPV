@@ -32,15 +32,14 @@
 
 <p align="center"><b>English</b> · <a href="README.pl.md">Polski</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/0nskal/WorkspaceFPV/issues">Report an issue</a></p>
 
-**WorkspaceFPV 1.5.0** · [Release notes](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.5.0)
+**WorkspaceFPV 1.5.1** · [Release notes](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.5.1)
 
 > Formerly **Rotorlab**. Installs of Rotorlab 0.2.0 update to WorkspaceFPV from **Settings → Updates** and keep their settings.
 
-## Latest update · 1.5.0
+## Latest update · 1.5.1
 
-- The motor check asks which motor spun: click it on the drone, then answer the direction.
-- Assign flight modes to switches right on the Radio screen.
-- The assistant sits at the top of the sidebar and explains how to get an AI key; Setup is in Basic mode with your drone render.
+- Real 3D freestyle quad in Setup (Attitude) matching the Drone screen render, tilting live in 3D.
+- Stationary propellers on the Drone and Motors screens (removed the spinning prop blur overlay).
 
 [All changes](CHANGELOG.md)
 

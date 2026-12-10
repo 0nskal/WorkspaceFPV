@@ -25,15 +25,14 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Polski</b> · <a href="CHANGELOG.md">Historia zmian</a> · <a href="https://github.com/0nskal/WorkspaceFPV/issues">Zgłoś błąd</a></p>
 
-**WorkspaceFPV 1.5.0** · [Opis wydania](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.5.0)
+**WorkspaceFPV 1.5.1** · [Opis wydania](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.5.1)
 
 > Wcześniej **Rotorlab**. Instalacje Rotorlab 0.2.0 zaktualizują się do WorkspaceFPV z **Ustawienia → Aktualizacje** i zachowają ustawienia.
 
-## Ostatnia aktualizacja · 1.5.0
+## Ostatnia aktualizacja · 1.5.1
 
-- Sprawdzanie silników pyta, który się kręci: klikasz go na dronie, potem odpowiadasz o kierunek.
-- Przypisywanie trybów do przełączników prosto na ekranie Aparatury.
-- Asystent jest na górze paska bocznego i tłumaczy, skąd wziąć klucz AI; Setup jest w trybie Podstawowym z renderem Twojego drona.
+- Prawdziwy model 3D quada w zakładce Setup (Położenie) wzorowany na renderze z zakładki Dron, przechylający się na żywo w 3D.
+- Nieruchome śmigła na ekranach Dron i Silniki (usunięta animacja kręcących się śmigieł).
 
 [Wszystkie zmiany](CHANGELOG.md)
 

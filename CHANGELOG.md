@@ -2,6 +2,11 @@
 
 English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 
+## 1.5.1 – 2026-12-10
+
+- **Real 3D quad in Setup.** The Attitude panel uses the Three.js 3D freestyle quad model matching the Drone screen render (carbon X-truss frame, purple stack rings, copper motor windings, stationary teal 3-blade props, XT60, antennas and FPV camera) instead of a flat 2D tilted image.
+- **Stationary propellers on the Drone and Motors screens.** Removed the spinning prop motion-blur overlay so the propellers stay still.
+
 ## 1.5.0 – 2026-12-10
 
 - **Motor check asks which motor spun.** In Basic mode each motor spins and you click the place on the drone where it moved (or "none"), then answer the direction. Swapped motors show up as a clear list of what goes where.
@@ -134,6 +139,11 @@ English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 ---
 
 # Historia zmian
+
+## 1.5.1 – 2026-12-10
+
+- **Prawdziwy model 3D w Setupie.** Panel Położenie wyświetla teraz model 3D quada w Three.js wzorowany na renderze z zakładki Dron (karbonowa rama X-truss, fioletowe pierścienie stacka, miedziane uzwojenia, nieruchome turkusowe śmigła 3-łopatowe, XT60, anteny i kamera FPV) zamiast płaskiego obrazka 2D.
+- **Nieruchome śmigła na ekranach Dron i Silniki.** Usunięto nakładkę animacji kręcących się śmigieł — śmigła zostają nieruchomo.
 
 ## 1.5.0 – 2026-12-10
 

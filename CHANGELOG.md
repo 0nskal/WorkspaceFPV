@@ -2,6 +2,14 @@
 
 English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 
+## 1.5.0 – 2026-12-10
+
+- **Motor check asks which motor spun.** In Basic mode each motor spins and you click the place on the drone where it moved (or "none"), then answer the direction. Swapped motors show up as a clear list of what goes where.
+- **Assign flight modes on the Radio screen.** Each switch gets an "Assign" button: pick ARM, ANGLE, Turtle, Beeper and other modes, see which position turns it on, save with one click. Remove a mode with the × on its chip. Not possible while armed.
+- **The assistant sits at the top of the sidebar.** Without an AI key it explains how to get one (Gemini free key, Claude Code, Ollama offline, Anthropic API) and opens Settings at the right spot.
+- **Setup in Basic mode** as "Setup and calibration": attitude, calibration and arming status, with the render of your drone tilting live. Reset, DFU and storage stay in expert mode.
+- **Smaller fixes:** the expert toggle moved to the top and says "(expert mode)", the GPS map fills the right column, the OSD grid marks the centre, and Modes lists every mode Betaflight 4.5 offers.
+
 ## 1.4.0 – 2026-12-09
 
 - **Pictures that explain the settings.** Seven tabs get a drawing at the top. Power shows a LiPo cell scale with your min, warning and max voltage and the live cell voltage. Modes shows Angle, Horizon, Acro and Turtle. Configuration shows props-in vs props-out and the arming angle. Ports shows how TX and RX cross over. PID Tuning shows what P, I, D and F do to the response, plus roll, pitch and yaw. Failsafe shows what stage 2 does with the procedure you picked. ELRS shows the radio and receiver with both versions and the signal. The drawings follow your values as you type.
@@ -126,6 +134,14 @@ English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 ---
 
 # Historia zmian
+
+## 1.5.0 – 2026-12-10
+
+- **Sprawdzanie silników pyta, który się kręci.** W trybie Podstawowym każdy silnik się kręci, a Ty klikasz miejsce na dronie, gdzie się ruszył (albo „żaden”), i dopiero potem odpowiadasz o kierunek. Zamienione silniki widać na końcu jako listę: co gdzie jest.
+- **Przypisywanie trybów na ekranie Aparatury.** Każdy przełącznik ma przycisk „Przypisz”: wybierasz ARM, ANGLE, Turtle, Beeper i inne tryby, widzisz, w której pozycji się włączają, i zapisujesz jednym kliknięciem. Tryb usuwasz krzyżykiem na jego etykiecie. Przy uzbrojonym dronie zapis jest zablokowany.
+- **Asystent na górze paska bocznego.** Bez klucza AI tłumaczy, skąd go wziąć (darmowy klucz Gemini, Claude Code, Ollama offline, API Anthropic), i otwiera Ustawienia w odpowiednim miejscu.
+- **Setup w trybie Podstawowym** jako „Setup i kalibracja”: położenie, kalibracja i stan uzbrojenia, a render Twojego drona przechyla się na żywo. Reset, DFU i pamięć zostają w trybie eksperta.
+- **Drobniejsze poprawki:** przełącznik trybu eksperta jest na górze z dopiskiem „(tryb eksperta)”, mapa GPS zajmuje prawą kolumnę, siatka OSD zaznacza środek, a Tryby pokazują wszystkie tryby z Betaflight 4.5.
 
 ## 1.4.0 – 2026-12-09
 

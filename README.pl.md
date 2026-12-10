@@ -25,15 +25,15 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Polski</b> · <a href="CHANGELOG.md">Historia zmian</a> · <a href="https://github.com/0nskal/WorkspaceFPV/issues">Zgłoś błąd</a></p>
 
-**WorkspaceFPV 1.4.0** · [Opis wydania](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.4.0)
+**WorkspaceFPV 1.5.0** · [Opis wydania](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.5.0)
 
 > Wcześniej **Rotorlab**. Instalacje Rotorlab 0.2.0 zaktualizują się do WorkspaceFPV z **Ustawienia → Aktualizacje** i zachowają ustawienia.
 
-## Ostatnia aktualizacja · 1.4.0
+## Ostatnia aktualizacja · 1.5.0
 
-- Rysunki, które tłumaczą ustawienia w Zasilaniu, Trybach, Konfiguracji, Portach, Strojeniu PID, Failsafe i ELRS i zmieniają się razem z wpisywanymi wartościami.
-- Autotune z prowadzonym testem chirp: aplikacja przygotowuje drona, przypisuje przełącznik CHIRP i po teście przywraca ustawienia.
-- Prostsza zakładka Autotune: cztery kroki, lista bezpieczeństwa i prosty werdykt dla każdej osi.
+- Sprawdzanie silników pyta, który się kręci: klikasz go na dronie, potem odpowiadasz o kierunek.
+- Przypisywanie trybów do przełączników prosto na ekranie Aparatury.
+- Asystent jest na górze paska bocznego i tłumaczy, skąd wziąć klucz AI; Setup jest w trybie Podstawowym z renderem Twojego drona.
 
 [Wszystkie zmiany](CHANGELOG.md)
 

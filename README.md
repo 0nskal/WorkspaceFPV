@@ -32,15 +32,15 @@
 
 <p align="center"><b>English</b> · <a href="README.pl.md">Polski</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/0nskal/WorkspaceFPV/issues">Report an issue</a></p>
 
-**WorkspaceFPV 1.4.0** · [Release notes](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.4.0)
+**WorkspaceFPV 1.5.0** · [Release notes](https://github.com/0nskal/WorkspaceFPV/releases/tag/v1.5.0)
 
 > Formerly **Rotorlab**. Installs of Rotorlab 0.2.0 update to WorkspaceFPV from **Settings → Updates** and keep their settings.
 
-## Latest update · 1.4.0
+## Latest update · 1.5.0
 
-- Drawings that explain the settings in Power, Modes, Configuration, Ports, PID Tuning, Failsafe and ELRS, following the values you type.
-- Autotune with a guided chirp test: the app prepares the drone, assigns the CHIRP switch and restores the test settings afterwards.
-- A simpler Autotune tab: four steps, a safety checklist and a plain verdict per axis.
+- The motor check asks which motor spun: click it on the drone, then answer the direction.
+- Assign flight modes to switches right on the Radio screen.
+- The assistant sits at the top of the sidebar and explains how to get an AI key; Setup is in Basic mode with your drone render.
 
 [All changes](CHANGELOG.md)
 

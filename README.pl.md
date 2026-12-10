@@ -57,7 +57,12 @@
     <td width="50%"><img src="docs/screenshots/osd.png" alt="Układ OSD na obrazie z kamery, elementy przeciągane myszą"><br><sub><b>OSD.</b> Elementy przeciągasz po prawdziwym obrazie z kamery, w proporcjach Twojego systemu wideo.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/tuning.png" alt="Strojenie PID: PID, D Max i feedforward per profil"><br><sub><b>Strojenie PID.</b> PID, D Max, feedforward, rates z krzywymi na żywo, filtry.</sub></td>
+    <td width="50%"><img src="docs/screenshots/tuning.png" alt="Strojenie PID: rysunki pokazujące działanie P, I, D i F nad tabelą PID"><br><sub><b>Strojenie PID.</b> Rysunki pokazują, co robią P, I, D i F, zanim zmienisz liczby. Rates z krzywymi na żywo, filtry.</sub></td>
+    <td width="50%"><img src="docs/screenshots/modes.png" alt="Tryby: rendery Angle, Horizon, Acro i Turtle nad zakresami przełączników"><br><sub><b>Tryby.</b> Jak lata się w każdym trybie, obok zakresu przełącznika, który go włącza.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/power.png" alt="Zasilanie: pasek napięcia celi z progami ostrzeżeń i render baterii"><br><sub><b>Zasilanie.</b> Napięcie celi na tle ustawionych progów ostrzeżenia i minimum.</sub></td>
+    <td width="50%"><img src="docs/screenshots/config.png" alt="Konfiguracja: rendery śmigieł do środka i na zewnątrz oraz schemat kąta uzbrajania"><br><sub><b>Konfiguracja.</b> Śmigła do środka albo na zewnątrz na renderze, kąt uzbrajania na schemacie.</sub></td>
   </tr>
 </table>
 

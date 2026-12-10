@@ -64,7 +64,12 @@
     <td width="50%"><img src="docs/screenshots/osd.png" alt="OSD layout over a camera image, drag and drop elements"><br><sub><b>OSD.</b> Drag elements over a real camera image, in the proportions of your video system.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/tuning.png" alt="PID Tuning: PID, D Max and feedforward per profile"><br><sub><b>PID Tuning.</b> PID, D Max, feedforward, rates with live curves, filters.</sub></td>
+    <td width="50%"><img src="docs/screenshots/tuning.png" alt="PID Tuning: drawings of what P, I, D and F do, above the PID table"><br><sub><b>PID Tuning.</b> Drawings show what P, I, D and F do before you touch the numbers. Rates with live curves, filters.</sub></td>
+    <td width="50%"><img src="docs/screenshots/modes.png" alt="Modes: renders of Angle, Horizon, Acro and Turtle above the switch ranges"><br><sub><b>Modes.</b> How each flight mode feels, next to the switch range that turns it on.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/power.png" alt="Power: cell voltage bar with warning thresholds and a battery render"><br><sub><b>Power.</b> Cell voltage against the warning and minimum thresholds you set.</sub></td>
+    <td width="50%"><img src="docs/screenshots/config.png" alt="Configuration: props-in and props-out renders and the arming angle diagram"><br><sub><b>Configuration.</b> Props in or out shown on a render, arming angle on a diagram.</sub></td>
   </tr>
 </table>
 

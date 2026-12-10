@@ -11,7 +11,7 @@ import { motorPct, protocolName, rssiPct, type FcState } from '../fc/state';
 import { hasWebSerial } from '../serial/port';
 import { escapeHtml } from '../ui/dom';
 import { fmtDate, fmtNum, t, tn, type Key } from '../i18n';
-import { ANCHORS, ART_H, ART_W, droneArt, spinProps, type DronePart, type PartState } from '../ui/art-drone';
+import { ANCHORS, ART_H, ART_W, droneArt, type DronePart, type PartState } from '../ui/art-drone';
 import { icon } from '../ui/icons';
 import { loadBackup } from '../settings';
 import { isUsbOnly, powerCaused } from '../fc/power';
@@ -90,7 +90,6 @@ const PILLS: Array<{ part: DronePart; x: number; y: number }> = [
 export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   let view: 'start' | 'scene' | '' = '';
   let sceneKey = '';
-  let stopSpin: (() => void) | null = null;
   const connected = () => ['connected', 'reconnecting'].includes(ctx.state.get().conn);
 
   /* ---------------- disconnected ---------------- */
@@ -243,7 +242,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     const first = view !== 'scene';
     view = 'scene';
     sceneKey = key;
-    stopSpin?.();
     const name = s.info?.craftName || boardDisplayName(s.info);
     const sub = [firmwareName(s.info), s.info?.craftName ? boardDisplayName(s.info) : ''].filter(Boolean).join(' · ');
     const nFix = list.length;
@@ -284,8 +282,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
         </section>
       </div>
     </div>`;
-    const art = el.querySelector('.d-stage');
-    if (art) stopSpin = spinProps(art, () => ctx.state.get().telemetry?.motors.slice(0, 4).map(motorPct) ?? null);
   }
 
   function updateLive(): void {
@@ -298,8 +294,6 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
 
   function render(): void {
     if (!connected()) {
-      stopSpin?.();
-      stopSpin = null;
       view = 'start';
       sceneKey = '';
       renderStart();
@@ -387,6 +381,5 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     offState();
     offBf();
     offTel();
-    stopSpin?.();
   };
 };

@@ -36,9 +36,3 @@
 .su .su-flags li span { color: var(--text); }
 .su .su-arming .su-small { margin-top: 12px; }
 .su .su-arming .v1-note { margin-top: 12px; }
-/* the drone render from the Drone screen, tilted live by the attitude (replaces the drawn model) */
-.su .bf-su-attitude.has-photo .bf-su-model { display: none; }
-.su .su-photo-wrap { height: 340px; display: grid; place-items: center; }
-/* lighten drops the render's near-black studio background into the panel, so only the drone shows */
-.su .su-photo { width: 260px; height: 260px; object-fit: contain; mix-blend-mode: lighten; transition: transform 0.12s linear; }
-@media (prefers-reduced-motion: reduce) { .su .su-photo { transition: none; } }

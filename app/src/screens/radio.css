@@ -427,3 +427,80 @@
 .rd-sw {
   overflow-x: clip;
 }
+
+/* assigning a mode to a switch */
+.rd-sw-lead {
+  margin-top: 6px;
+  font: 400 14px/1.5 var(--sans);
+  color: var(--w-ink-2);
+}
+.rd-sw li {
+  grid-template-columns: 56px minmax(0, 1fr) auto auto;
+}
+.rd-add {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.rd-modes em {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rd-rm {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: -3px;
+  border-radius: 4px;
+  color: inherit;
+  opacity: 0.45;
+}
+.rd-rm:hover,
+.rd-rm:focus-visible {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.25);
+}
+.rd-sw li.rd-ed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 14px;
+  margin: 6px -10px;
+  border-top: 0;
+  border-radius: 12px;
+  background: var(--w-sunk);
+}
+.rd-ed-q {
+  font: 600 14.5px/1.4 var(--sans);
+}
+.rd-ed-what,
+.rd-ed-live {
+  font: 400 14px/1.5 var(--sans);
+  color: var(--w-ink-2);
+}
+.rd-ed-live {
+  font-variant-numeric: tabular-nums;
+}
+.rd-picks,
+.rd-ed-a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rd-pick {
+  font: 600 12.5px/1 var(--sans);
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--w-line);
+  background: var(--w-surface);
+  color: var(--w-ink);
+}
+.rd-pick:hover {
+  border-color: var(--w-ink-3);
+}
+.rd-pick.on {
+  background: var(--w-btn);
+  border-color: var(--w-btn);
+  color: var(--w-btn-ink);
+}

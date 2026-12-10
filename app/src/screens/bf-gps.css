@@ -156,7 +156,7 @@
   color: var(--sub);
 }
 
-/* location: a real map in the full width of the tab */
+/* location: a real map under the general facts, right column */
 .bf-tab[data-tab='gps'] .gp-map {
   height: clamp(320px, 52vh, 560px);
   margin-top: 4px;
@@ -178,8 +178,4 @@
 .bf-tab[data-tab='gps'] .gp-osm {
   text-decoration: none;
   white-space: nowrap;
-}
-
-.bf-tab[data-tab='gps'] .gp-wide {
-  grid-column: 1 / -1;
 }

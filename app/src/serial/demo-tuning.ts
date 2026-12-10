@@ -7,18 +7,41 @@ import { encodeRc, encodeRxMap } from '../bf/receiver';
 import { activeModeIds, flagsFromActiveIds, type ModeRange } from '../bf/modes';
 import { demoPilotAux } from './demo-pilot';
 
+// what a SpeedyBee F405 V4 on Betaflight 4.5.1 with GPS, LED strip and a camera reports (ids from msp_box.c)
 const BOXES: [id: number, name: string][] = [
   [0, 'ARM'],
   [1, 'ANGLE'],
   [2, 'HORIZON'],
   [4, 'ANTI GRAVITY'],
+  [6, 'HEADFREE'],
+  [7, 'HEADADJ'],
   [13, 'BEEPER'],
+  [15, 'LEDLOW'],
   [19, 'OSD DISABLE'],
   [26, 'BLACKBOX'],
+  [27, 'FAILSAFE'],
   [28, 'AIR MODE'],
+  [30, 'FPV ANGLE MIX'],
+  [31, 'BLACKBOX ERASE'],
+  [32, 'CAMERA CONTROL 1'],
+  [33, 'CAMERA CONTROL 2'],
+  [34, 'CAMERA CONTROL 3'],
   [35, 'FLIP OVER AFTER CRASH'],
   [36, 'PREARM'],
+  [37, 'GPS BEEP SATELLITE COUNT'],
   [39, 'VTX PIT MODE'],
+  [40, 'USER1'],
+  [41, 'USER2'],
+  [42, 'USER3'],
+  [43, 'USER4'],
+  [45, 'PARALYZE'],
+  [46, 'GPS RESCUE'],
+  [47, 'ACRO TRAINER'],
+  [48, 'VTX CONTROL DISABLE'],
+  [49, 'LAUNCH CONTROL'],
+  [51, 'STICK COMMANDS DISABLE'],
+  [52, 'BEEPER MUTE'],
+  [53, 'READY'],
   [62, 'CHIRP'], // demo id; the real permanent id is read from MSP_BOXIDS
 ];
 const BOX_IDS = BOXES.map((b) => b[0]);

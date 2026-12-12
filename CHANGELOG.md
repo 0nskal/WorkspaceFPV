@@ -2,6 +2,10 @@
 
 English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 
+## 1.5.3 – 2026-12-12
+
+- **No more stuttering or constant tab reloads (especially on GPS).** Form-based tabs (GPS, Sensors, Power, Configuration, Failsafe, Ports) no longer wipe and rebuild the whole tab and map on periodic `MSP_STATUS_EX` ticks when configuration values have not changed, incrementing I2C errors no longer broadcast a full state update every second, and the GPS tab now updates live facts in place without thrashing the DOM or triggering `MutationObserver` sweeps.
+
 ## 1.5.2 – 2026-12-10
 
 - **Prop direction moved to the Motors tab.** Props-in and props-out are picked on two render cards in Motors: in Expert mode inside the Model type panel (saved with the footer Save), in Basic mode on their own card with "Save and reboot" and a confirmation. The Configuration tab no longer shows or writes the mixer and prop direction; it keeps the arming angle diagram.
@@ -143,6 +147,10 @@ English first, Polish below. / Najpierw po angielsku, niżej po polsku.
 ---
 
 # Historia zmian
+
+## 1.5.3 – 2026-12-12
+
+- **Koniec z przycinaniem i ciągłym przeładowywaniem zakładek (szczególnie na GPS).** Zakładki formularzowe (GPS, Czujniki, Zasilanie, Konfiguracja, Failsafe, Porty) nie kasują już i nie budują od nowa całego widoku i mapy przy okresowych odczytach `MSP_STATUS_EX`, gdy konfiguracja się nie zmieniła; rosnący licznik błędów I2C nie wymusza już pełnego odświeżenia stanu co sekundę, a zakładka GPS aktualizuje dane na żywo w miejscu bez zbędnego przebudowywania DOM i wyzwalania `MutationObserver`.
 
 ## 1.5.2 – 2026-12-10
 

@@ -158,6 +158,7 @@ export function mountFormTab(el: HTMLElement, ctx: AppContext, spec: TabSpec): (
   let saving = false;
   let liveOff: (() => void) | void;
   let lastReady = false;
+  let lastSnap = '';
 
   const bf = () => ctx.bf.get() as BfData;
   const connected = () => ctx.state.get().conn === 'connected';
@@ -273,6 +274,7 @@ export function mountFormTab(el: HTMLElement, ctx: AppContext, spec: TabSpec): (
     if (res.ok) {
       ctx.toast(res.rebooted ? t('bfCore.savedReboot') : t('bfCore.saved'), 'ok');
       reload();
+      lastSnap = snapOf(bf(), true, base);
       render();
     } else {
       ctx.toast(res.error ?? t('bfCore.saveFail'), 'error');
@@ -314,6 +316,15 @@ export function mountFormTab(el: HTMLElement, ctx: AppContext, spec: TabSpec): (
     } else if (act === 'demo') void ctx.connectDemo();
   });
 
+  function snapOf(d: BfData, ok: boolean, nextDraft: Draft | null): string {
+    const conn = ctx.state.get().conn;
+    const ready = ctx.bf.store.isReady();
+    if (!ok || !nextDraft) return JSON.stringify([conn, ready, d.supported, ok]);
+    const groups = spec.groups(d, nextDraft);
+    const body = `${spec.top ? spec.top(d, nextDraft) : ''}\n${groupsHtml(groups, nextDraft, nextDraft)}`;
+    return JSON.stringify([conn, ready, d.supported, ok, nextDraft, body]);
+  }
+
   let first = true;
   const onChange = () => {
     if (saving) return;
@@ -322,8 +333,19 @@ export function mountFormTab(el: HTMLElement, ctx: AppContext, spec: TabSpec): (
       paint();
       return;
     }
-    const ok = connected() && ctx.bf.store.isReady() && bf().supported && spec.ready(bf());
-    if (ok) reload();
+    const d = bf();
+    const ok = connected() && ctx.bf.store.isReady() && d.supported && spec.ready(d);
+    const nextDraft = ok ? spec.toDraft(d) : null;
+    const snap = snapOf(d, ok, nextDraft);
+    if (snap === lastSnap) {
+      if (lastReady) paint();
+      return;
+    }
+    lastSnap = snap;
+    if (ok && nextDraft) {
+      base = nextDraft;
+      draft = { ...base };
+    }
     render();
     if (first && ok) {
       first = false;

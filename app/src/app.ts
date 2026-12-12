@@ -347,11 +347,15 @@ export function createApp(root: HTMLElement): AppContext {
   }
 
   /** Assistant card near the top of the sidebar: opens the panel, and says what is needed when no AI is set up yet. */
+  let aiCardKey = '';
   function renderAiCard(): void {
     const box = root.querySelector<HTMLElement>('[data-ai-card]');
     if (!box) return;
     const ready = ctx.ai.ready();
     const off = store.get().conn === 'disconnected';
+    const key = `${ready}|${off}|${drawerVisible()}|${getLang()}`;
+    if (key === aiCardKey && box.childElementCount > 0) return;
+    aiCardKey = key;
     const sub = !ready ? t('simple.aiCard.subNoKey') : off ? t('simple.aiCard.subOff') : t('simple.aiCard.sub');
     box.innerHTML = `<button type="button" class="w-ai-main" data-act="drawer" aria-pressed="${drawerVisible()}" ${off ? 'disabled' : ''}>${icon('chat', 18)}<span><b>${t('simple.aiCard.title')}</b><small>${escapeHtml(sub)}</small></span></button>
       ${ready ? '' : `<button type="button" class="w-ai-how" data-act="ai-how">${t('simple.aiCard.how')}${icon('arrowRight', 14)}</button>`}`;
@@ -623,6 +627,7 @@ export function createApp(root: HTMLElement): AppContext {
     }
     buildShell();
     connKey = '';
+    aiCardKey = '';
     renderBar();
     mountScreen();
     window.workspacefpv?.setLanguage?.(lang);
@@ -643,7 +648,6 @@ export function createApp(root: HTMLElement): AppContext {
   buildShell();
   renderBar();
   renderAiCard();
-  store.subscribe(renderAiCard);
   mountScreen();
   window.workspacefpv?.setLanguage?.(getLang());
 

@@ -57,7 +57,7 @@ function toWrites(draft: Draft, bf: BfData): MspWrite[] {
 
 /* ---------------- groups ---------------- */
 
-const row = (label: string, value: string, extra = '') => `<dt>${escapeHtml(label)}${extra}</dt><dd>${value}</dd>`;
+const row = (label: string, value: string, extra = '', key = '') => `<dt>${escapeHtml(label)}${extra}</dt><dd${key ? ` data-gv="${key}"` : ''}>${value}</dd>`;
 
 function groups(bf: BfData, draft: Draft): Group[] {
   const cfgFields: FieldDef[] = [];
@@ -84,8 +84,8 @@ function groups(bf: BfData, draft: Draft): Group[] {
       title: t(K('gGeneral')),
       fields: [],
       render: () => `<dl class="gp-kv" data-gp="general">
-        ${row(t(K('fix')), '<span class="gp-badge">—</span>')}${row(t(K('sats')), '—')}${row(t(K('alt')), '—')}${row(t(K('speed')), '—')}${row(t(K('heading')), '—')}
-        ${row(t(K('lat')), '—')}${row(t(K('lon')), '—')}${row(t(K('dist')), '—')}${row(t(K('dop')), '—', ` ${tip('tips.gps.dop')}`)}${row(t(K('decl')), '—', ` ${tip('tips.gps.declination')}`)}</dl>`,
+        ${row(t(K('fix')), '<span class="gp-badge">—</span>', '', 'fix')}${row(t(K('sats')), '—', '', 'sats')}${row(t(K('alt')), '—', '', 'alt')}${row(t(K('speed')), '—', '', 'speed')}${row(t(K('heading')), '—', '', 'heading')}
+        ${row(t(K('lat')), '—', '', 'lat')}${row(t(K('lon')), '—', '', 'lon')}${row(t(K('dist')), '—', '', 'dist')}${row(t(K('dop')), '—', ` ${tip('tips.gps.dop')}`, 'dop')}${row(t(K('decl')), '—', ` ${tip('tips.gps.declination')}`, 'decl')}</dl>`,
     },
     { title: t(K('gLocation')), fields: [], render: () => `<div class="gp-loc"><div class="gp-map" data-gp="map"></div><div class="gp-loc-foot"><small>${escapeHtml(t(K('mapNote')))}</small><span data-gp="osm"></span></div></div>` },
   ];
@@ -216,28 +216,49 @@ function startLive(el: HTMLElement, ctx: AppContext): () => void {
     : null;
   const hasMag = () => ((ctx.bf.get().status?.sensors ?? 0) >> 2) & 1;
 
+  let lastSig = '';
+  let lastMapKey = '';
+  const prevDd = new Map<string, string>();
+  const setDd = (gen: HTMLElement, key: string, val: string, html = false) => {
+    if (prevDd.get(key) === val) return;
+    prevDd.set(key, val);
+    const dd = gen.querySelector<HTMLElement>(`[data-gv="${key}"]`);
+    if (!dd) return;
+    if (html) dd.innerHTML = val;
+    else dd.textContent = val;
+  };
+
   const paint = () => {
     const sig = q<HTMLElement>('[data-gp="signal"]');
-    if (sig) sig.innerHTML = signalHtml(sv, !!ctx.bf.get().features && D.hasFeature(ctx.bf.get().features!, D.FEATURE.GPS));
+    const sigHtml = signalHtml(sv, !!ctx.bf.get().features && D.hasFeature(ctx.bf.get().features!, D.FEATURE.GPS));
+    if (sig && sigHtml !== lastSig) {
+      lastSig = sigHtml;
+      sig.innerHTML = sigHtml;
+    }
     const gen = q<HTMLElement>('[data-gp="general"]');
+    const hdg = heading < 0 ? heading + 360 : heading;
     if (gen) {
       const fix = !!gps && gps.fix > 0;
       const dist = comp?.distanceM ?? 0;
-      gen.innerHTML = [
-        row(t(K('fix')), `<span class="gp-badge ${fix ? 'ok' : 'no'}">${escapeHtml(t(K(fix ? 'fixOk' : 'fixNo')))}</span>`),
-        row(t(K('sats')), String(gps?.numSat ?? 0)),
-        row(t(K('alt')), `${fmtNum(gps?.altM ?? 0, 0)} m`),
-        row(t(K('speed')), `${fmtNum(gps?.speedCms ?? 0, 0)} cm/s`),
-        row(t(K('heading')), `${fmtNum(heading < 0 ? heading + 360 : heading, 0)} / ${fmtNum(gps?.courseDeg ?? 0, 0)} ${escapeHtml(t(K('deg')))}`),
-        row(t(K('lat')), `<span class="gp-coord">${fmtNum(gps?.lat ?? 0, 6)} ${escapeHtml(t(K('deg')))}</span>`),
-        row(t(K('lon')), `<span class="gp-coord">${fmtNum(gps?.lon ?? 0, 6)} ${escapeHtml(t(K('deg')))}</span>`),
-        row(t(K('dist')), `${fmtNum(dist, 0)} m`),
-        row(t(K('dop')), gps && gps.pdop > 0 ? dopBadge(gps.pdop) : '—', ` ${tip('tips.gps.dop')}`),
-        row(t(K('decl')), hasMag() && decl !== null ? `${fmtNum(decl, 1)} ${escapeHtml(t(K('deg')))}` : '—', ` ${tip('tips.gps.declination')}`),
-      ].join('');
+      const deg = t(K('deg'));
+      setDd(gen, 'fix', `<span class="gp-badge ${fix ? 'ok' : 'no'}">${escapeHtml(t(K(fix ? 'fixOk' : 'fixNo')))}</span>`, true);
+      setDd(gen, 'sats', String(gps?.numSat ?? 0));
+      setDd(gen, 'alt', `${fmtNum(gps?.altM ?? 0, 0)} m`);
+      setDd(gen, 'speed', `${fmtNum(gps?.speedCms ?? 0, 0)} cm/s`);
+      setDd(gen, 'heading', `${fmtNum(hdg, 0)} / ${fmtNum(gps?.courseDeg ?? 0, 0)} ${deg}`);
+      setDd(gen, 'lat', `<span class="gp-coord">${fmtNum(gps?.lat ?? 0, 6)} ${escapeHtml(deg)}</span>`, true);
+      setDd(gen, 'lon', `<span class="gp-coord">${fmtNum(gps?.lon ?? 0, 6)} ${escapeHtml(deg)}</span>`, true);
+      setDd(gen, 'dist', `${fmtNum(dist, 0)} m`);
+      setDd(gen, 'dop', gps && gps.pdop > 0 ? dopBadge(gps.pdop) : '—', true);
+      setDd(gen, 'decl', hasMag() && decl !== null ? `${fmtNum(decl, 1)} ${deg}` : '—');
     }
     const hasPos = !!gps && gps.fix > 0 && (gps.lat !== 0 || gps.lon !== 0);
-    map?.update({ quad: hasPos ? { lat: gps!.lat, lon: gps!.lon } : null, home: hasPos ? homeOf(gps!, comp) : null, headingDeg: heading < 0 ? heading + 360 : heading });
+    const home = hasPos ? homeOf(gps!, comp) : null;
+    const mapKey = hasPos ? `${gps!.lat.toFixed(6)},${gps!.lon.toFixed(6)},${home?.lat.toFixed(6) ?? ''},${home?.lon.toFixed(6) ?? ''},${Math.round(hdg)}` : 'none';
+    if (map && mapKey !== lastMapKey) {
+      lastMapKey = mapKey;
+      map.update({ quad: hasPos ? { lat: gps!.lat, lon: gps!.lon } : null, home, headingDeg: hdg });
+    }
     const osm = q<HTMLElement>('[data-gp="osm"]');
     const link = osmLink(gps);
     if (osm && osm.dataset.has !== String(!!link)) {
@@ -246,7 +267,7 @@ function startLive(el: HTMLElement, ctx: AppContext): () => void {
     } else if (osm && link) osm.querySelector('a')?.setAttribute('href', link.match(/href="([^"]+)"/)![1]!.replace(/&amp;/g, '&'));
   };
 
-  let n = 0;
+  let declTried = false;
   const tick = async () => {
     timer = null;
     if (dead) return;
@@ -256,7 +277,10 @@ function startLive(el: HTMLElement, ctx: AppContext): () => void {
       sv = (await ctx.bf.read(SV_INFO).catch(() => null)) ?? sv;
       const att = await ctx.bf.read(ATTITUDE).catch(() => null);
       if (att) heading = att.headingDeg;
-      if (decl === null && hasMag() && n++ % 10 === 0) decl = (await ctx.bf.read(COMPASS).catch(() => null)) ?? null;
+      if (!declTried && hasMag()) {
+        declTried = true;
+        decl = (await ctx.bf.read(COMPASS).catch(() => null)) ?? null;
+      }
       if (dead) return;
       paint();
     }

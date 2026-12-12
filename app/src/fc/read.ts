@@ -137,8 +137,11 @@ export function startTelemetry(link: FcLink, store: FcStore, bf?: BfSession): ()
             bf?.ingestStatus(ex);
             const status = statusFromEx(ex);
             const prev = store.get().status;
-            if (!prev || prev.armingDisableFlags !== status.armingDisableFlags || prev.armed !== status.armed || prev.i2cErrors !== status.i2cErrors) {
+            if (!prev || prev.armingDisableFlags !== status.armingDisableFlags || prev.armed !== status.armed || (prev.i2cErrors > 0) !== (status.i2cErrors > 0)) {
               store.patch({ status, cells: estimateCells(t.vbat) });
+            } else {
+              // quiet update (changing i2c error counter, CPU load, cycle time): avoids re-rendering screens every second
+              Object.assign(prev, status);
             }
           }
         } catch {

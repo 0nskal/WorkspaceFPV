@@ -46,7 +46,8 @@ export function decorateForm(el: HTMLElement, rows: RowRule[], panels: PanelRule
     });
   };
   apply();
+  // mountFormTab replaces direct children of `el`; avoid subtree: true so live panels (GPS/Sensors) don't re-trigger sweeps
   const mo = new MutationObserver(apply);
-  mo.observe(el, { childList: true, subtree: true });
+  mo.observe(el, { childList: true });
   return () => mo.disconnect();
 }

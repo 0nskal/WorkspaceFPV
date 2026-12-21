@@ -53,7 +53,7 @@ h1{font-size:clamp(40px,5.4vw,68px);line-height:1.03;font-weight:700;letter-spac
 .film svg.drone{display:block;width:100%;height:auto}
 .mark{position:absolute;font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.55)}
 .mark.tl{left:14px;top:12px}.mark.br{right:14px;top:12px}
-.aicard{position:relative;margin:0 14px 14px;z-index:1;background:var(--card);color:var(--card-ink);border-left:4px solid var(--red-d)}
+.aicard{display:flow-root;position:relative;margin:0 14px 14px;z-index:1;background:var(--card);color:var(--card-ink);border-left:4px solid var(--red-d)}
 .aicard-h{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;font-size:10.5px;letter-spacing:.06em;border-bottom:1px solid var(--card-line)}
 .aicard-h i{width:7px;height:7px;background:#E23A22}
 .aicard-h span{margin-left:auto;color:var(--card-sub);letter-spacing:0}
@@ -169,6 +169,12 @@ h1{font-size:clamp(40px,5.4vw,68px);line-height:1.03;font-weight:700;letter-spac
   .card{padding:0 16px 18px}
   .card-h{margin:0 -16px;padding:0 16px}
   .motors{gap:12px}
+}
+@media (max-width:480px){
+  .nav-links{display:none}
+  .lang{margin-left:auto}
+  .mark{font-size:10px;letter-spacing:.04em}
+  .mark.tl{left:10px}.mark.br{right:10px}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}

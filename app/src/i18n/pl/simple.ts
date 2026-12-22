@@ -15,6 +15,7 @@ export const plSimple: typeof enSimple = {
     motors: 'Silniki',
     tune: 'Strojenie',
     assistant: 'Asystent',
+    more: 'Więcej',
     settings: 'Ustawienia',
     search: 'Szukaj',
     expert: 'Wszystkie zakładki Betaflight',
@@ -127,6 +128,7 @@ export const plSimple: typeof enSimple = {
     q3: 'Jak ustawić przełącznik do uzbrajania?',
   },
   explain: {
+    hintTouch: 'Dotknij części drona, żeby zobaczyć, do czego służy.',
     hint: 'Najedź na część albo ją kliknij, żeby zobaczyć, do czego służy.',
     parts: {
       fc: 'Mózg drona. Czyta żyroskop i drążki aparatury, a potem mówi silnikom, jak szybko się kręcić.',

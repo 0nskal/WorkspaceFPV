@@ -87,6 +87,9 @@ const PILLS: Array<{ part: DronePart; x: number; y: number }> = [
   { part: 'rx', x: 760, y: 990 },
 ];
 
+/** Touch screens have no hover: the hint under the drawing says to tap. */
+const EXPLAIN_HINT: Key = matchMedia('(hover: none)').matches ? 'simple.explain.hintTouch' : 'simple.explain.hint';
+
 export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   let view: 'start' | 'scene' | '' = '';
   let sceneKey = '';
@@ -254,7 +257,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       <div class="ws2-grid">
         <div class="ws2-art-col">
           <div class="ws2-art ws2-art-scene">${droneArt({ label: t('simple.drone.aria'), states, overlay: co.lines })}${co.pills}</div>
-          <p class="ws2-explain" data-explain aria-live="polite">${t('simple.explain.hint')}</p>
+          <p class="ws2-explain" data-explain aria-live="polite">${t(EXPLAIN_HINT)}</p>
         </div>
         <section class="ws2-side" aria-live="polite">
           <div class="ws2-verdict ${nFix ? 'bad' : 'good'}">
@@ -305,7 +308,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     const box = el.querySelector<HTMLElement>('[data-explain]');
     if (!box) return;
     if (!part) {
-      box.innerHTML = t('simple.explain.hint');
+      box.innerHTML = t(EXPLAIN_HINT);
       box.classList.remove('on');
       return;
     }

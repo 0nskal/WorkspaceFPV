@@ -283,7 +283,7 @@ export function mountMotorConfig(hosts: MotorCfgHosts, ctx: AppContext, opts: { 
     hosts.bar.classList.toggle('dirty', list.length > 0);
     hosts.bar.innerHTML = `
       <span class="bf-save-msg${list.length ? ' mt-dirty' : ''}" title="${escapeHtml(list.join('\n'))}">${escapeHtml(msg)}${list.length ? `<small>${escapeHtml(list.join(' · '))}</small>` : ''}</span>
-      <button type="button" class="btn ghost" data-act="ask">${icon('chip', 16)}${t(K('askAi'))}</button>
+      <button type="button" class="btn ghost ask-b" data-act="ask" aria-label="${t(K('askAi'))}">${icon('chip', 16)}<span>${t(K('askAi'))}</span></button>
       <button type="button" class="btn ghost" data-act="revert" ${list.length === 0 || saving ? 'disabled' : ''}>${t(K('revert'))}</button>
       <button type="button" class="btn amber" data-act="save" ${!ready || list.length === 0 || bad.length || saving ? 'disabled' : ''}>${reboot ? t(K('saveReboot')) : t(K('save'))}</button>`;
   }

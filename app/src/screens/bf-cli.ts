@@ -70,7 +70,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   function build(): void {
     root.innerHTML = `
       <div class="bf-cli-page">
-        <header class="bf-head"><h2>${t('bfCli.title')}</h2><span class="bf-cli-sub">${t('bfCli.sub')}</span><button type="button" class="btn ghost bf-ask" data-act="ask">${icon('chip', 16)}${t('bfCli.askAi')}</button></header>
+        <header class="bf-head"><h2>${t('bfCli.title')}</h2><span class="bf-cli-sub">${t('bfCli.sub')}</span><button type="button" class="btn ghost bf-ask ask-b" data-act="ask" aria-label="${t('bfCli.askAi')}">${icon('chip', 16)}<span>${t('bfCli.askAi')}</span></button></header>
         <div class="bf-body bf-cli-body">
           ${intro('tips.cli.intro')}
           <div class="v1-warn bf-cli-warn" role="note">${icon('alert', 18)}<span>${t('bfCli.warn')} ${tip('tips.cli.warn')}</span></div>

@@ -6,7 +6,7 @@
 import type { AppContext } from '../context';
 import { t, type Key } from '../i18n';
 import { tipText } from '../ui/tip';
-import { escapeHtml } from '../ui/dom';
+import { escapeHtml, setBarDirty } from '../ui/dom';
 import type { BfArea, BfData, MspWrite } from './store';
 
 export type Val = number | string | boolean;
@@ -158,6 +158,7 @@ export function mountFormTab(el: HTMLElement, ctx: AppContext, spec: TabSpec): (
   let saving = false;
   let liveOff: (() => void) | void;
   let lastReady = false;
+  let wasDirty = false;
   let lastSnap = '';
 
   const bf = () => ctx.bf.get() as BfData;
@@ -181,7 +182,7 @@ export function mountFormTab(el: HTMLElement, ctx: AppContext, spec: TabSpec): (
       <header class="bf-head">
         <h2>${escapeHtml(spec.title)}</h2>
         <span class="bf-count mono"></span>
-        <button class="btn ghost bf-ask" data-bf="ask">${escapeHtml(t('bfCore.askAi'))}</button>
+        <button class="btn ghost bf-ask ask-b" data-bf="ask" aria-label="${escapeHtml(t('bfCore.askAi'))}"><span>${escapeHtml(t('bfCore.askAi'))}</span></button>
       </header>
       <div class="bf-body">
         ${spec.top ? `<div class="bf-top">${spec.top(d, draft)}</div>` : ''}
@@ -251,7 +252,8 @@ export function mountFormTab(el: HTMLElement, ctx: AppContext, spec: TabSpec): (
       msg.textContent = saving ? t('bfCore.saving') : armed ? t('bfCore.armedBlock') : err ? err : reboot && changed.length ? t('bfCore.rebootNote') : changed.length ? t('bfCore.unsaved') : t('bfCore.inSync');
       msg.classList.toggle('bad', !saving && (armed || !!err));
     }
-    el.querySelector('.bf-save')?.classList.toggle('dirty', changed.length > 0);
+    setBarDirty(el.querySelector<HTMLElement>('.bf-save'), changed.length > 0, wasDirty);
+    wasDirty = changed.length > 0;
   }
 
   function reload(): void {

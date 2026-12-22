@@ -205,7 +205,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       ${armed() ? `<p class="bf-blackbox-err" role="alert">${t('bfBlackbox.armed')}</p>` : ''}
       <div class="bf-blackbox-save">
         <span class="bf-blackbox-pending${list.length ? ' has' : ''}">${list.length ? escapeHtml(list.join(' · ')) : t('esc.noChanges')}</span>
-        <button type="button" class="btn ghost" data-act="ask">${icon('chip', 16)}${t('bfBlackbox.askAi')}</button>
+        <button type="button" class="btn ghost ask-b" data-act="ask" aria-label="${t('bfBlackbox.askAi')}">${icon('chip', 16)}<span>${t('bfBlackbox.askAi')}</span></button>
         <button type="button" class="btn ghost" data-act="revert" ${list.length === 0 || saving ? 'disabled' : ''}>${t('bfMotors.revert')}</button>
         <button type="button" class="btn amber" data-act="save" ${list.length === 0 || saving || armed() ? 'disabled' : ''}>${icon('check', 16)}${t('bfBlackbox.save')}</button>
       </div></section>

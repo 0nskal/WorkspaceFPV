@@ -13,6 +13,7 @@ export const enSimple = {
     motors: 'Motors',
     tune: 'Tuning',
     assistant: 'Assistant',
+    more: 'More',
     settings: 'Settings',
     search: 'Search',
     expert: 'All Betaflight tabs',
@@ -125,6 +126,7 @@ export const enSimple = {
     q3: 'How do I set up the arm switch?',
   },
   explain: {
+    hintTouch: 'Tap a part of the drone to see what it does.',
     hint: 'Hover or click a part to see what it does.',
     parts: {
       fc: 'The brain. It reads the gyro and the radio sticks, then tells the motors how fast to spin.',

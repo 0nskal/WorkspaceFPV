@@ -24,7 +24,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   let disposed = false;
 
   el.innerHTML = `<div class="elrs-v1">
-    <header class="bf-head"><h2>${t('bfInfo.elrs.pageTitle')}</h2><span class="elrs-sub">${t('bfInfo.elrs.pageSub')}</span><button class="btn ghost bf-ask" type="button" data-act="ai">${icon('chip', 16)}${t('elrs.askAi')}</button></header>
+    <header class="bf-head"><h2>${t('bfInfo.elrs.pageTitle')}</h2><span class="elrs-sub">${t('bfInfo.elrs.pageSub')}</span><button class="btn ghost bf-ask ask-b" type="button" data-act="ai" aria-label="${t('elrs.askAi')}">${icon('chip', 16)}<span>${t('elrs.askAi')}</span></button></header>
     <div class="bf-body elrs-body"></div>
   </div>`;
   const body = el.querySelector<HTMLElement>('.elrs-body') as HTMLElement;

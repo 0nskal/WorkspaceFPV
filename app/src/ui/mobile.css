@@ -1,0 +1,769 @@
+/*
+ * Phone layout (max-width 860 px), loaded last. Bottom tab bar, "More" sheet, compact page headers and save bars,
+ * form rows with the label first, dialogs as bottom sheets. Nothing here applies to the desktop.
+ */
+.m-tabs,
+.m-sheet:not([open]) {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  :root {
+    --m-tabs-h: calc(60px + env(safe-area-inset-bottom));
+  }
+  .w-app {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .w-app button,
+  .w-app a,
+  .m-sheet button,
+  .m-sheet a {
+    touch-action: manipulation;
+  }
+
+  /* ---------- top bar: the connected drone replaces the app name ---------- */
+  .w-rail > .nav,
+  .w-top > .w-top-set {
+    display: none;
+  }
+  .w-top {
+    min-height: 60px;
+  }
+  .w-top:has(.w-dot.on, .w-dot.wait) .w-brand span {
+    display: none;
+  }
+  .w-top:has(.w-dot.on, .w-dot.wait) .w-conn {
+    flex: 1;
+    margin-left: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 12px;
+  }
+  .w-top:has(.w-dot.on, .w-dot.wait) .w-conn-txt {
+    display: block;
+  }
+  .w-top .w-conn-t {
+    font-size: 15px;
+  }
+  .w-top .w-conn-meters {
+    display: flex;
+    grid-column: 1;
+    padding-left: 18px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--w-ink-2);
+  }
+  .w-top .w-conn-meters small {
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .w-top .w-conn-meters b {
+    font-weight: 500;
+  }
+  .w-top .w-conn .w-btn {
+    height: 40px;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  /* ---------- bottom tab bar ---------- */
+  .m-tabs {
+    grid-row: 3;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--m-tabs-h);
+    padding: 0 6px env(safe-area-inset-bottom);
+    background: var(--w-surface);
+    border-top: 1px solid var(--w-line);
+  }
+  .m-tabs a,
+  .m-tabs button {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 5px;
+    min-width: 0;
+    font: 600 12px/1 var(--sans);
+    color: var(--w-ink-3);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  .m-tabs svg.i {
+    stroke-width: 1.9;
+    transition: transform 0.14s var(--ease-out);
+  }
+  .m-tabs :active > svg.i {
+    transform: scale(0.88);
+  }
+  .m-tabs .on {
+    color: var(--w-ink);
+  }
+  .m-tabs button:disabled {
+    opacity: 0.45;
+  }
+  .m-tabs a:focus-visible,
+  .m-tabs button:focus-visible {
+    outline-offset: -3px;
+    border-radius: 12px;
+  }
+  /* one fifth of the bar wide, so translateX(n * 100%) lands on tab n */
+  .m-ind {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    width: calc((100% - 12px) / 5);
+    height: 30px;
+  }
+  .m-ind::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: 0 auto;
+    width: 52px;
+    border-radius: 15px;
+    background: var(--w-sunk);
+  }
+  .m-ind.ready {
+    transition: transform 0.26s var(--ease-drawer);
+  }
+  .m-tabs .badge,
+  .m-sheet .badge {
+    display: grid;
+    place-items: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    font: 700 11px/1 var(--sans);
+    background: var(--w-warn-dot);
+    color: #1a1000;
+  }
+  .m-tabs .badge {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 9px);
+    box-shadow: 0 0 0 2px var(--w-surface);
+  }
+  .m-tabs .badge.fail,
+  .m-sheet .badge.fail {
+    background: var(--w-fail);
+    color: var(--w-surface);
+  }
+  .m-tabs .badge[hidden],
+  .m-sheet .badge[hidden] {
+    display: none;
+  }
+
+  /* ---------- "More" sheet ---------- */
+  .m-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(86dvh, 720px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 20px 20px 0 0;
+    background: var(--w-surface);
+    color: var(--w-ink);
+    overflow: hidden;
+    transform: translateY(100%);
+    transition:
+      transform 0.26s var(--ease-drawer),
+      display 0.26s allow-discrete,
+      overlay 0.26s allow-discrete;
+  }
+  .m-sheet[open] {
+    display: flex;
+    flex-direction: column;
+    transform: none;
+    transition-duration: 0.36s;
+  }
+  .m-sheet.dragging {
+    transition: none;
+  }
+  .m-sheet::backdrop {
+    background: rgba(5, 7, 8, 0.6);
+    opacity: 0;
+    transition:
+      opacity 0.26s var(--ease-out),
+      display 0.26s allow-discrete,
+      overlay 0.26s allow-discrete;
+  }
+  .m-sheet[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    .m-sheet[open] {
+      transform: translateY(100%);
+    }
+    .m-sheet[open]::backdrop {
+      opacity: 0;
+    }
+  }
+  .m-grab {
+    flex: none;
+    display: grid;
+    place-items: center;
+    height: 30px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .m-grab i {
+    width: 38px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--w-line-2);
+  }
+  .m-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .m-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: var(--w-sunk);
+    color: var(--w-ink-3);
+    font: 500 15px/1 var(--sans);
+  }
+  .m-sheet h3 {
+    margin: 20px 0 4px 10px;
+    font: 600 13px/1.3 var(--sans);
+    color: var(--w-ink-3);
+  }
+  .m-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 8px;
+  }
+  .m-sheet a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    height: 46px;
+    padding: 0 10px;
+    border-radius: 12px;
+    font: 500 15px/1.15 var(--sans);
+    color: var(--w-ink);
+    text-decoration: none;
+  }
+  .m-sheet a svg.i {
+    flex: none;
+    stroke-width: 1.9;
+    color: var(--w-ink-3);
+  }
+  .m-sheet a:active,
+  .m-sheet a.on {
+    background: var(--w-sunk);
+  }
+  .m-sheet a .badge {
+    margin-left: auto;
+  }
+  .m-foot {
+    display: grid;
+    gap: 4px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--w-line);
+  }
+  .m-foot .w-expert {
+    min-height: 52px;
+    padding: 6px 10px;
+    border: 0;
+  }
+
+  /* ---------- "Ask AI about this tab": round icon button ---------- */
+  .screen .btn.ask-b {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+  }
+  .screen .btn.ask-b > * {
+    display: none;
+  }
+  .screen .btn.ask-b::before {
+    content: '';
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H9l-5 4V5Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  /* ---------- page titles ---------- */
+  .screen.legacy .bf-head {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 16px 16px 6px;
+    min-height: 60px;
+  }
+  .screen.legacy .bf-head h2 {
+    min-width: 0;
+    font-size: 26px;
+    text-wrap: balance;
+  }
+  .screen.legacy .bf-head:has(> .bf-cli-sub, > .elrs-sub, > .bf-osd-sub, > .bf-blackbox-sub, > .md-count) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .screen.legacy .bf-head > :is(.bf-cli-sub, .elrs-sub, .bf-osd-sub, .bf-blackbox-sub, .md-count) {
+    grid-column: 1;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .screen.legacy .bf-head > .ask-b {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  /* ---------- form rows: label, control, help; wide fields go under their label ---------- */
+  .screen.legacy .bf-row.bf-row:not(.bare) {
+    grid-template-columns: minmax(0, 1fr) auto 24px;
+    column-gap: 10px;
+    row-gap: 6px;
+    min-height: 48px;
+    padding: 8px 0;
+  }
+  .screen.legacy .bf-row:not(.bare) > .bf-lbl {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .screen.legacy .bf-row:not(.bare) > .bf-ctl {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    min-width: 0;
+  }
+  .screen.legacy .bf-row:not(.bare) > :is(.tip, .bf-tip-gap) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .screen.legacy .bf-row:not(.bare) > :is(.bf-note, .bf-err) {
+    grid-column: 1 / -1;
+  }
+  .screen.legacy .bf-row:not(.bare):has(> .bf-ctl :is(select, input[type='text'])) > .bf-ctl {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+  }
+  /* no label (its panel title says it): the control takes the whole line, help stays beside it */
+  .screen.legacy .bf-row:not(.bare):not(:has(> .bf-lbl)):has(> .bf-ctl) > .bf-ctl.bf-ctl {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    justify-self: stretch;
+  }
+  .screen.legacy .bf-row:not(.bare) > .bf-ctl :is(select, input[type='text']) {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  /* 16 px keeps iOS from zooming into a focused field */
+  .screen.legacy :is(.bf-ctl, .v1-kv) :is(select, input[type='number'], input[type='text']) {
+    height: 44px;
+    font-size: 16px;
+  }
+  /* 20 px bulbs with a finger-sized hit area */
+  .screen .tip {
+    position: relative;
+  }
+  .screen .tip::before {
+    content: '';
+    position: absolute;
+    inset: -11px 0 -11px -14px; /* not past the right edge: that would make panels scroll sideways */
+  }
+
+  /* ---------- save bars: one line; the plain ones appear with the first change ---------- */
+  .screen.legacy :is(.bf-save, .bf-tuning-bar, .bf-osd-save) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    height: auto;
+    min-height: 60px;
+    margin: 0;
+    padding: 8px 16px;
+    border-top: 1px solid var(--w-line);
+    background: var(--w-surface);
+  }
+  .screen.legacy :is(.bf-save, .bf-tuning-bar, .bf-osd-save) > :first-child {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+    font: 500 13px/1.35 var(--sans);
+  }
+  .screen.legacy .bf-tuning-bar-sp,
+  .screen.legacy .bf-save .mt-dirty small {
+    display: none;
+  }
+  .screen.legacy :is(.bf-save, .bf-tuning-bar, .bf-osd-save, .bf-blackbox-save) .btn:not(.ask-b) {
+    height: 44px;
+    padding: 0 14px;
+  }
+  .screen.legacy :is(.bf-save, .bf-tuning-bar, .bf-osd-save, .bf-blackbox-save) .btn:not(.ask-b):disabled,
+  .screen.legacy .bf-save:not(.dirty):not(:has(.ask-b, .bad)) {
+    display: none;
+  }
+
+  /* with changes: the message on its own line, buttons share the next one */
+  .screen.legacy :is(.bf-save.dirty, .bf-tuning-bar.dirty, .bf-osd-save:has(.has), .bf-blackbox-save:has(.has)) {
+    flex-wrap: wrap;
+  }
+  .screen.legacy :is(.bf-save.dirty, .bf-tuning-bar.dirty, .bf-osd-save:has(.has), .bf-blackbox-save:has(.has)) > :first-child {
+    flex: 1 0 100%;
+  }
+  .screen.legacy :is(.bf-save, .bf-tuning-bar, .bf-osd-save, .bf-blackbox-save) .btn:is(.light, .amber) {
+    flex: 1 1 0;
+    justify-content: center;
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  /* ---------- dialogs, search, toast: the app theme instead of the 1.0 light card ---------- */
+  .modal-overlay,
+  .search-ov,
+  .toast {
+    --card: var(--w-surface);
+    --card-edge: var(--w-line-2);
+    --dark: var(--w-ink);
+    --muted: var(--w-ink-2);
+    --ph: var(--w-ink-3);
+    --rule: var(--w-line);
+    --surf: var(--w-sunk);
+    --fail: var(--w-fail);
+    --ok: var(--w-ok);
+    --amber: var(--w-live);
+  }
+  .modal-h {
+    height: auto;
+    padding: 20px 16px 4px;
+    border: 0;
+    font: 650 20px/1.25 var(--sans);
+    letter-spacing: -0.01em;
+  }
+  .modal-h i {
+    display: none;
+  }
+  .modal-b {
+    padding: 8px 16px 16px;
+    font-size: 15px;
+  }
+  .modal-f .btn {
+    justify-content: center;
+    border-radius: 12px;
+  }
+  .modal-f .btn.p {
+    background: var(--w-btn);
+    border-color: var(--w-btn);
+    color: var(--w-btn-ink);
+  }
+  .modal-f .btn.p.danger {
+    background: var(--w-fail);
+    border-color: var(--w-fail);
+    color: var(--w-surface);
+  }
+  .search-box {
+    border-top-width: 1px;
+  }
+  .toast {
+    border: 1px solid var(--w-line-2);
+  }
+  .toast.error {
+    border-color: var(--w-fail);
+  }
+  .modal-overlay {
+    place-items: end stretch;
+  }
+  .modal-overlay > .modal {
+    width: 100%;
+    max-width: none;
+    max-height: 88dvh;
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+  .modal-f {
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .modal-f .btn {
+    flex: 1;
+    height: 48px;
+  }
+  .search-ov {
+    padding: max(10px, env(safe-area-inset-top)) 10px 0;
+  }
+  .search-box {
+    width: 100%;
+    align-self: flex-start;
+  }
+  .search-in input {
+    font-size: 16px;
+  }
+  .search-in kbd {
+    display: none;
+  }
+  .search-res li {
+    min-height: 48px;
+  }
+  .toast {
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--m-tabs-h) + 12px);
+    max-width: none;
+  }
+
+  /* ---------- Drone: status pills with a finger-sized hit area ---------- */
+  .ws2-pill::after {
+    content: '';
+    position: absolute;
+    inset: -9px -4px;
+  }
+
+  /* ---------- OSD: preview, elements, settings in one column ---------- */
+  .screen.legacy .bf-osd-scroll {
+    padding: 12px 16px 24px;
+  }
+  .screen.legacy .bf-osd-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .screen.legacy .bf-osd-stage {
+    order: -1;
+    position: static;
+  }
+  .screen.legacy .bf-osd-list {
+    max-height: 50dvh;
+  }
+  .screen.legacy .bf-osd-colR {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .screen.legacy .bf-osd-seg button {
+    height: 40px;
+    min-width: 44px;
+  }
+  .screen.legacy .bf-osd-search {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  /* ---------- Blackbox, CLI, Settings: single column, no sideways scroll ---------- */
+  .screen.legacy .bf-blackbox-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .screen.legacy .bf-blackbox-key {
+    display: none;
+  }
+  .screen.legacy .bf-blackbox-save {
+    padding-left: 0;
+    flex-wrap: nowrap;
+  }
+  .screen.legacy .bf-blackbox-pending {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .screen.legacy .page {
+    padding: 20px 16px 40px;
+  }
+
+  /* ---------- Ports: one line per function, label on the left ---------- */
+  .screen.legacy .pt-row,
+  .screen.legacy .pt-usbrow {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+    padding: 14px 0;
+  }
+  .screen.legacy .pt-name {
+    padding: 0;
+    font-size: 15px;
+  }
+  .screen.legacy .pt-cell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 6px 12px;
+    align-items: center;
+    min-height: 48px;
+  }
+  .screen.legacy .pt-cell::before {
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--w-ink-2);
+  }
+  .screen.legacy .pt-cell > * {
+    grid-column: 2;
+  }
+  .screen.legacy .pt-line {
+    justify-content: flex-end;
+  }
+  .screen.legacy .pt-c-msp .pt-line {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+  }
+  .screen.legacy .pt-c-msp .pt-line .bf-row:has(select) {
+    flex: 0 1 124px;
+    min-width: 0;
+  }
+  .screen.legacy .pt-c-msp .pt-line select {
+    width: 100%;
+    padding-right: 4px;
+  }
+  .screen.legacy .pt-msg {
+    grid-column: 1;
+  }
+
+  /* ---------- wide blocks: Setup, Motors, GPS, Failsafe ---------- */
+  .screen.legacy .bf-panel > header small {
+    text-align: left;
+  }
+  .screen.legacy .bf-panel .btn {
+    max-width: 100%;
+  }
+  .screen.legacy .su-flags,
+  .screen.legacy .su-flags li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .screen.legacy .su-flags li {
+    gap: 2px;
+  }
+  .screen.legacy .mt-dir-row {
+    grid-template-columns: 68px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .screen.legacy .mt-dir-row .btn {
+    justify-content: center;
+    height: 44px;
+    padding: 0 8px;
+  }
+  .screen.legacy .bf-tab .gp-table :is(th, td) {
+    padding-left: 0;
+    padding-right: 8px;
+  }
+  .screen.legacy .bf-tab .gp-table .gp-q {
+    padding: 1px 6px;
+    font-size: 13px;
+  }
+  .screen.legacy .bf-tab .gp-table .gp-bar {
+    width: 44px;
+    min-width: 0;
+  }
+  .screen.legacy .bf-fs-steps {
+    flex-direction: column;
+    gap: 16px;
+    padding: 4px 0;
+  }
+  .screen.legacy .bf-fs-steps > span {
+    display: none;
+  }
+  .screen.legacy .bf-fs-step {
+    row-gap: 2px;
+    font-size: 14.5px;
+  }
+  .screen.legacy .bf-fs-step small {
+    font-size: 13.5px;
+  }
+  .screen.legacy .bf-fs-flow {
+    margin-bottom: 16px;
+  }
+  .screen.legacy .bf-fs-chgrid {
+    padding: 0;
+  }
+  .screen.legacy .bf-fs-ch {
+    grid-template-columns: 72px minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .screen.legacy .bf-cli-out {
+    height: 34dvh;
+  }
+  .screen.legacy .prov-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .screen.legacy .prov {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- Tuning, Modes: one page margin ---------- */
+  .screen.legacy :is(.bf-tun, .bf-md) {
+    padding: 0;
+  }
+  .screen.legacy :is(.tn-body, .md-body) {
+    padding: 12px 16px 28px;
+  }
+  .screen.legacy .tn-head {
+    flex-wrap: wrap;
+  }
+  .screen.legacy .tn-profiles {
+    flex: 1 0 100%;
+    gap: 8px;
+  }
+  .screen.legacy .tn-pg {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  /* PID table: the axis stays in view while the values scroll sideways */
+  .screen.legacy .tn-tbl :is(thead th:first-child, tbody th) {
+    position: sticky;
+    left: -20px;
+    z-index: 1;
+    width: 64px;
+    padding-left: 20px;
+    background: var(--w-surface);
+  }
+  .screen.legacy .tn-cell input[type='number'] {
+    width: 72px;
+  }
+  .screen.legacy .tn-tabs {
+    display: flex;
+    align-self: stretch;
+    margin: 12px 16px 0;
+  }
+  .screen.legacy .tn-tabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 44px;
+    padding: 0 6px;
+    line-height: 1.15;
+  }
+  .screen.legacy .bf-tuning-segs .bf-tuning-seg {
+    height: 40px;
+    min-width: 42px;
+  }
+}
+
+/* phones: the assistant and dialogs rise from the bottom bar they were opened from */
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .w-app .drawer,
+  .modal-overlay > .modal {
+    animation: m-rise 0.32s var(--ease-drawer) both;
+  }
+}
+@keyframes m-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-ind.ready,
+  .m-tabs svg.i,
+  .m-sheet,
+  .m-sheet[open] {
+    transition: none;
+  }
+}

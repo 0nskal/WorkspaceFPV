@@ -22,6 +22,7 @@ import { downloadText, escapeHtml, stamp } from './ui/dom';
 import { createDrawer, type Drawer } from './ui/drawer';
 import { icon, logo } from './ui/icons';
 import { confirmDialog, toast } from './ui/modal';
+import { bindSheet, markTab, sheetHtml, tabBarHtml } from './ui/mobile-nav';
 import { applyModeAttrs, currentMode } from './ui/mode';
 import { applyTheme } from './ui/theme';
 import { boardDisplayName } from './fc/board';
@@ -288,6 +289,10 @@ export function createApp(root: HTMLElement): AppContext {
   let bodyEl!: HTMLElement;
   let navEl!: HTMLElement;
   let connEl!: HTMLElement;
+  let tabsEl!: HTMLElement;
+  let sheetEl!: HTMLDialogElement;
+  /** Tab links of the sidebar, the phone tab bar and its "More" sheet. */
+  const tabLinks = () => [navEl, tabsEl, sheetEl].flatMap((n) => [...n.querySelectorAll<HTMLElement>('a[data-route]')]);
 
   /** Sidebar: the short beginner list first; Expert adds every Betaflight tab grouped like the Configurator, plus tool links. */
   function navHtml(): string {
@@ -335,20 +340,24 @@ export function createApp(root: HTMLElement): AppContext {
         if (c.part && currentMode(settings) === 'expert') add(PART_ROUTE[c.part], c.severity === 'fail');
       }
     }
-    navEl.querySelectorAll<HTMLElement>('a[data-route]').forEach((a) => {
-      const b = a.querySelector<HTMLElement>('.badge');
-      const e = counts.get(a.dataset.route ?? '');
+    const paint = (b: HTMLElement | null, e?: { n: number; fail: boolean }) => {
       if (!b) return;
       b.hidden = !e;
       b.textContent = e ? String(e.n) : '';
       b.className = `badge${e?.fail ? ' fail' : ''}`;
       if (e) b.title = t('nav.problems', { n: e.n });
-    });
+    };
+    tabLinks().forEach((a) => paint(a.querySelector<HTMLElement>('.badge'), counts.get(a.dataset.route ?? '')));
+    // problems on tabs that live in the sheet also show on "More"
+    const inSheet = [...sheetEl.querySelectorAll<HTMLElement>('a[data-route]')].flatMap((a) => counts.get(a.dataset.route ?? '') ?? []);
+    paint(tabsEl.querySelector<HTMLElement>('[data-act="more"] .badge'), inSheet.length ? { n: inSheet.reduce((sum, e) => sum + e.n, 0), fail: inSheet.some((e) => e.fail) } : undefined);
   }
 
   /** Assistant card near the top of the sidebar: opens the panel, and says what is needed when no AI is set up yet. */
   let aiCardKey = '';
   function renderAiCard(): void {
+    const aiTab = tabsEl.querySelector<HTMLButtonElement>('[data-m-ai]');
+    if (aiTab) aiTab.disabled = store.get().conn === 'disconnected' || current === 'ustawienia';
     const box = root.querySelector<HTMLElement>('[data-ai-card]');
     if (!box) return;
     const ready = ctx.ai.ready();
@@ -392,11 +401,16 @@ export function createApp(root: HTMLElement): AppContext {
         </div>
       </aside>
       <div class="body"><main class="screen" id="screen"></main></div>
+      ${tabBarHtml()}
+      <dialog class="m-sheet" aria-label="${t('shell.tabsAria')}">${sheetHtml(currentMode(settings))}</dialog>
     </div>`;
     screenEl = root.querySelector<HTMLElement>('#screen') as HTMLElement;
     bodyEl = root.querySelector<HTMLElement>('.body') as HTMLElement;
     navEl = root.querySelector<HTMLElement>('.nav') as HTMLElement;
     connEl = root.querySelector<HTMLElement>('.w-conn') as HTMLElement;
+    tabsEl = root.querySelector<HTMLElement>('.m-tabs') as HTMLElement;
+    sheetEl = root.querySelector<HTMLDialogElement>('.m-sheet') as HTMLDialogElement;
+    bindSheet(sheetEl);
   }
 
   let current: Route = parseRoute();
@@ -472,13 +486,14 @@ export function createApp(root: HTMLElement): AppContext {
       // Expert-only tab opened in Basic mode (old link, AI pointer): say so instead of hiding it silently.
       screenEl.innerHTML = `<div class="expert-only"><p>${t('mode.expertOnly')}</p><button class="btn p" data-act="to-expert">${t('mode.expertOnlyAction')}</button></div>`;
     } else if (def) unmount = def.mount(screenEl, ctx);
-    navEl.querySelectorAll<HTMLElement>('a').forEach((a) => {
+    tabLinks().forEach((a) => {
       const on = a.dataset.route === current;
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
     moveIndicator();
+    markTab(tabsEl, current);
     syncLayout();
     enterScreen();
   }
@@ -576,7 +591,8 @@ export function createApp(root: HTMLElement): AppContext {
     if (currentMode(settings) === m && settings.get().uiMode) return;
     settings.set({ uiMode: m });
     navEl.innerHTML = navHtml();
-    root.querySelector('.w-expert')?.setAttribute('aria-checked', String(m === 'expert'));
+    root.querySelector('.w-rail .w-expert')?.setAttribute('aria-checked', String(m === 'expert'));
+    sheetEl.innerHTML = sheetHtml(m);
     renderBar();
     mountScreen();
     toast(t(m === 'basic' ? 'mode.toBasic' : 'mode.toExpert'), 'info');
@@ -593,8 +609,11 @@ export function createApp(root: HTMLElement): AppContext {
     else if (act === 'expert') setMode(currentMode(settings) === 'expert' ? 'basic' : 'expert');
     else if (act === 'connect') void connect();
     else if (act === 'disconnect') void disconnect();
-    else if (act === 'search') search();
-    else if (act === 'to-expert') setMode('expert');
+    else if (act === 'more') sheetEl.showModal();
+    else if (act === 'search') {
+      sheetEl.close();
+      search();
+    } else if (act === 'to-expert') setMode('expert');
     else if (act === 'ai-how') void aiHowTo();
     else if (act === 'drawer') {
       if (!ctx.ai.ready()) return void aiHowTo();

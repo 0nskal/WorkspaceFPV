@@ -54,3 +54,11 @@ export function stamp(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
+
+/** Phones hide a save bar with nothing to save, so it slides in with the first change. Desktop always shows it. */
+export function setBarDirty(bar: HTMLElement | null | undefined, dirty: boolean, was: boolean): void {
+  if (!bar) return;
+  bar.classList.toggle('dirty', dirty);
+  if (!dirty || was || !matchMedia('(max-width: 860px) and (prefers-reduced-motion: no-preference)').matches) return;
+  bar.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' });
+}

@@ -150,7 +150,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
     const needsAcc = ((bf.board?.problems ?? 0) & 1) === 1 || ((bf.status?.armingFlags ?? 0) & (1 << 23)) !== 0;
     const btn = (act: string, label: string, text: string, cls = 'ghost', dis = false, tk?: TipKey, expert = false) => `<div class="su-act"${expert ? ' data-level="expert"' : ''}><button class="btn ${cls}" data-su="${act}" ${dis ? 'disabled' : ''}>${escapeHtml(label)}</button><span>${escapeHtml(text)}${tk ? ` ${tip(tk)}` : ''}</span></div>`;
     el.innerHTML = `<div class="bf-tab su" data-tab="setup">
-      <header class="bf-head"><h2>${escapeHtml(t(K('title')))}</h2><button class="btn ghost bf-ask" data-su="ask">${escapeHtml(t('bfCore.askAi'))}</button></header>
+      <header class="bf-head"><h2>${escapeHtml(t(K('title')))}</h2><button class="btn ghost bf-ask ask-b" data-su="ask" aria-label="${escapeHtml(t('bfCore.askAi'))}"><span>${escapeHtml(t('bfCore.askAi'))}</span></button></header>
       <div class="bf-body">${intro('tips.setup.intro')}
         <section class="bf-panel su-model"><header><span class="bf-legend">${escapeHtml(t(K('gAttitude')))} ${tip('tips.setup.attitude')}</span><small>${escapeHtml(t(K('modelNote')))}</small></header>
           <div class="bf-su-attitude">${modelSvg()}

@@ -232,7 +232,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
       </div>
       <footer class="bf-osd-save">
         <span class="bf-osd-pending${n ? ' has' : ''}">${n ? escapeHtml(t('bfOsd.pending', { n })) : t('esc.noChanges')}</span>
-        <button type="button" class="btn ghost" data-act="ask">${icon('chip', 16)}${t('bfOsd.askAi')}</button>
+        <button type="button" class="btn ghost ask-b" data-act="ask" aria-label="${t('bfOsd.askAi')}">${icon('chip', 16)}<span>${t('bfOsd.askAi')}</span></button>
         <button type="button" class="btn ghost" data-act="revert" ${n === 0 || saving ? 'disabled' : ''}>${t('bfMotors.revert')}</button>
         <button type="button" class="btn amber" data-act="save" ${n === 0 || saving ? 'disabled' : ''}>${icon('check', 16)}${t('bfOsd.save')}</button>
       </footer></div>`;

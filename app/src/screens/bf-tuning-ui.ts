@@ -4,7 +4,7 @@
  * Classes are prefixed .bf-tuning- (the three tabs share this block of CSS).
  */
 import type { Values } from '../bf/fieldtable';
-import { escapeHtml } from '../ui/dom';
+import { escapeHtml, setBarDirty } from '../ui/dom';
 import { fmtNum, t } from '../i18n';
 import { icon } from '../ui/icons';
 import { tip, tipText, type TipKey } from '../ui/tip';
@@ -203,7 +203,7 @@ export function barHtml(): string {
   return `<div class="bf-tuning-bar" role="region" aria-label="${escapeHtml(t('bfTuning.common.save'))}">
     <span class="bf-tuning-bar-n mono" data-bar-n></span>
     <span class="bf-tuning-bar-sp"></span>
-    <button class="btn ghost" data-act="ask">${icon('chip', 16)}${t('bfTuning.common.askAi')}</button>
+    <button class="btn ghost ask-b" data-act="ask" aria-label="${t('bfTuning.common.askAi')}">${icon('chip', 16)}<span>${t('bfTuning.common.askAi')}</span></button>
     <button class="btn ghost" data-act="revert" disabled>${t('bfTuning.common.revert')}</button>
     <button class="btn amber" data-act="save" disabled>${icon('check', 16)}<span data-bar-save>${t('bfTuning.common.save')}</span></button>
   </div>`;
@@ -214,6 +214,8 @@ export function updateBar(root: HTMLElement, n: number, opts: { busy?: boolean; 
   if (cnt) {
     cnt.textContent = n ? t('bfTuning.common.changes', { n }) : t('bfTuning.common.noChanges');
     cnt.classList.toggle('hot', n > 0);
+    const bar = cnt.closest<HTMLElement>('.bf-save, .bf-tuning-bar');
+    setBarDirty(bar, n > 0, !!bar?.classList.contains('dirty') || !!bar?.querySelector('.ask-b'));
   }
   const save = root.querySelector<HTMLButtonElement>('[data-act="save"]');
   const rev = root.querySelector<HTMLButtonElement>('[data-act="revert"]');

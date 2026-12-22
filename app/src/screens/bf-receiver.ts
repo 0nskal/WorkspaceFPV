@@ -230,7 +230,7 @@ export const mount: ScreenMount = (el: HTMLElement, ctx: AppContext) => {
   }
 
   /* ---------------- view ---------------- */
-  const head = () => `<header class="bf-head"><h2>${t('bfReceiver.tab')}</h2><button class="btn ghost bf-ask" data-act="ask">${t('bfCore.askAi')}</button></header>`;
+  const head = () => `<header class="bf-head"><h2>${t('bfReceiver.tab')}</h2><button class="btn ghost bf-ask ask-b" data-act="ask" aria-label="${t('bfCore.askAi')}"><span>${t('bfCore.askAi')}</span></button></header>`;
 
   /** One Betaflight-style row: [control | label | bulb]. Works with bindForm (data-g / data-k). */
   function rowHtml(key: string, g = 'rx', kind: 'num' | 'sw' = 'num'): string {

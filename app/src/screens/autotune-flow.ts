@@ -10,13 +10,13 @@ import { fmtNum, t, type Key } from '../i18n';
 import { escapeHtml } from '../ui/dom';
 import { icon, type IconName } from '../ui/icons';
 import { intro, tip, type TipKey } from '../ui/tip';
-import { axesCovered } from '../wizard/chirp-result';
-import { coachAt, phaseIndexOf, phasesOf, scriptSeconds, SCRIPTS, type FlightStep } from '../wizard/flight-script';
+import { CARD, CHIRP_ORDER, flyMinutes, redoPlan, type BlockId } from '../wizard/flight-script';
+import type { FlightPart } from '../analysis/tune-flight';
 import { prefillFromFc, ruleProfile, STYLES, typicalBuild, PART_KEYS, type FcFacts, type PartKey } from '../wizard/parts';
 import type { Check, Method } from '../wizard/prepare';
 import type { ChirpVm } from './autotune-chirp';
 import { liveChip, switchPanel } from './autotune-chirp';
-import { blockFor, canJump, startBlock, STEPS, stepIndex, type GateInput, type NamedBackup, type StepId, type WizardState } from '../wizard/state';
+import { blockFor, canJump, STEPS, stepIndex, type GateInput, type NamedBackup, type StepId, type WizardState } from '../wizard/state';
 import type { RoundMetrics } from '../wizard/verdict';
 import { fmtBytes } from '../bf/blackbox';
 
@@ -64,8 +64,6 @@ export interface ViewModel {
   backupMsg: { kind: 'ok' | 'err' | 'info'; text: string } | null;
   eraseBusy: boolean;
   checks: Check[];
-  script: FlightStep[];
-  coach: { elapsed: number; running: boolean; skipFlips: boolean };
   run: Run | null;
   busy: { frac: number; label: string } | null;
   error: string | null;
@@ -141,41 +139,40 @@ export function shell(vm: ViewModel, body: string, o: { bare?: boolean } = {}): 
   const foot = `<footer class="pw-foot">
       ${i > 0 ? btn('prev', t('atFlow.back'), 'ghost') : '<span></span>'}
       <span class="pw-foot-r">${block ? `<span class="pw-why">${t(k(`atFlow.block.${block}`))}</span>` : ''}
-      ${next ? btn('next', `${t('atFlow.next')} ${icon('arrowRight', 16)}`, 'light', { disabled: !!block }) : ''}</span>
+      ${next && vm.st.step !== 'flight' ? btn('next', `${t('atFlow.next')} ${icon('arrowRight', 16)}`, 'light', { disabled: !!block }) : ''}</span>
     </footer>`;
   return `${head}${stepper(vm)}${banner(vm)}${o.bare ? body : `<section class="pw-card" aria-labelledby="pw-h2">${body}</section>`}${foot}${file}`;
 }
 
 /* ---------------- start screen ---------------- */
 
-/** Minutes in the air for a method (without the optional second chirp series) and the rough total. */
-export const flyMinutes = (m: Method): number => Math.max(1, Math.ceil(scriptSeconds(SCRIPTS[m === 'chirp' ? 'chirp' : 'basic'], false) / 60));
+export { flyMinutes };
+
+/** A status row: label, value, and a small state dot (ok / warn / dim) instead of a chip. */
+const statusRow = (label: string, value: string, state: 'ok' | 'warn' | 'dim') => `<div class="tu-st" data-s="${state}"><dt>${label}</dt><dd><i aria-hidden="true"></i>${value}</dd></div>`;
 
 export function startView(vm: ViewModel): string {
   const f = vm.facts;
   const chirp = vm.method === 'chirp';
-  const row = (label: string, value: string) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
-  const fcChip = f.connected ? chip('ok', t(f.demo ? 'atUx.start.fcDemo' : 'atUx.start.fcOn')) : chip('warn', t('atUx.start.fcOff'));
-  const chirpChip = f.hasChirp === true ? chip('ok', t('atUx.start.chirpYes')) : f.hasChirp === false ? chip('warn', t('atUx.start.chirpNo')) : chip('dim', t('atUx.start.chirpUnknown'));
   const mine = vm.chirp.mine[0];
-  const swChip = mine ? chip('ok', t('atUx.start.swYes', { aux: mine.aux + 1 })) : f.hasChirp === true ? chip('info', t('atUx.start.swNo')) : chip('dim', t(f.connected ? 'atUx.start.swNo' : 'atUx.start.swUnknown'));
-  const last = vm.run ? `<span class="mono">${escapeHtml(vm.run.name)}</span> ${btn('goto', t('atUx.start.lastShow'), 'linkish', { arg: 'propose' })}` : `<span class="dim">${t('atUx.start.lastNone')}</span>`;
   const rows = [
-    row(t('atUx.start.fc'), fcChip),
-    f.firmware ? row(t('atUx.start.firmware'), `<span class="mono">${escapeHtml(f.firmware)}</span>`) : '',
-    row(t('atUx.start.chirp'), chirpChip),
-    chirp ? row(t('atUx.start.sw'), swChip) : '',
-    row(t('atUx.start.last'), last),
+    statusRow(t('atUx.start.fc'), t(f.connected ? (f.demo ? 'atUx.start.fcDemo' : 'atUx.start.fcOn') : 'atUx.start.fcOff'), f.connected ? 'ok' : 'warn'),
+    f.firmware ? statusRow(t('atUx.start.firmware'), `<span class="mono">${escapeHtml(f.firmware)}</span>`, 'dim') : '',
+    statusRow(t('atUx.start.chirp'), t(f.hasChirp === true ? 'atUx.start.chirpYes' : f.hasChirp === false ? 'atUx.start.chirpNo' : 'atUx.start.chirpUnknown'), f.hasChirp === true ? 'ok' : f.hasChirp === false ? 'warn' : 'dim'),
+    chirp ? statusRow(t('atUx.start.sw'), mine ? t('atUx.start.swYes', { aux: mine.aux + 1 }) : t(f.connected ? 'atUx.start.swNo' : 'atUx.start.swUnknown'), mine ? 'ok' : 'dim') : '',
+    statusRow(t('atUx.start.last'), vm.run ? `<span class="mono">${escapeHtml(vm.run.name)}</span> ${btn('goto', t('atUx.start.lastShow'), 'linkish', { arg: 'propose' })}` : t('atUx.start.lastNone'), vm.run ? 'ok' : 'dim'),
   ].join('');
+  const what = (id: 'pid' | 'filters' | 'propwash', text: string) => `<li><b>${t(k(`atUx.start.what.${id}`))}</b><span>${text}</span></li>`;
   const inProgress = !!(vm.st.backup || vm.run || stepIndex(vm.st.reached) > 0);
   const fly = flyMinutes(vm.method);
   const main = inProgress ? btn('resume', t('atUx.start.resume'), 'light', { icon: 'arrowRight', big: true }) : btn('start', t(chirp ? 'atUx.start.go' : 'atUx.start.goSticks'), 'light', { icon: 'play', big: true });
   const alt = f.hasChirp !== false ? btn('method', t(chirp ? 'atUx.start.sticks' : 'atUx.start.chirpBack'), 'linkish', { arg: chirp ? 'sticks' : 'chirp' }) : '';
-  return `<section class="pw-card pw-start" aria-labelledby="pw-h2">
-      ${h2(t('atFlow.title'), t('atUx.start.lead'))}
-      <div class="pw-panel"><div class="pw-cap mono"><span>${t('atUx.start.status')}</span></div><dl class="pw-facts pw-status">${rows}</dl></div>
-      ${f.hasChirp === false ? `<p class="pw-msg warn">${t('atUx.start.noChirp')}</p>` : `<p class="pw-hint">${t(chirp ? 'atUx.start.whatChirp' : 'atUx.start.whatSticks')}</p>`}
-      <div class="pw-btns pw-start-btns">${main}${btn('have-log', t('atUx.start.haveLog'), 'ghost')}${alt}</div>
+  return `<section class="pw-card tu-start" aria-label="${escapeHtml(t('atFlow.title'))}">
+      <p class="tu-lead">${t('atUx.start.lead')}</p>
+      <ol class="tu-what">${what('pid', t(chirp ? 'atUx.start.what.pidText' : 'atUx.start.what.sticksText'))}${what('filters', t('atUx.start.what.filtersText'))}${what('propwash', t('atUx.start.what.propwashText'))}</ol>
+      <dl class="tu-status" aria-label="${escapeHtml(t('atUx.start.status'))}">${rows}</dl>
+      ${f.hasChirp === false ? `<p class="pw-msg warn">${t('atUx.start.noChirp')}</p>` : ''}
+      <div class="tu-actions">${main}${btn('have-log', t('atUx.start.haveLog'), 'ghost')}${alt}</div>
       <p class="pw-hint">${t('atUx.start.time', { total: fly + 7, fly })}</p>
     </section>`;
 }
@@ -266,24 +263,6 @@ function droneForm(vm: ViewModel): string {
     </div>`;
 }
 
-/** Safety copy: made by the app when the drone is connected; shown as one line with a preview. */
-function backupLine(vm: ViewModel): string {
-  const connected = vm.facts.connected;
-  let body: string;
-  if (vm.backupBusy) body = `<p class="pw-lead2">${t('atUx.prep.backup.making')}</p>`;
-  else if (vm.st.backup) {
-    const b = vm.backups.find((x) => x.name === vm.st.backup);
-    const lines = b ? b.text.split(/\r?\n/) : [];
-    const shown = lines.slice(0, 400).join('\n') + (lines.length > 400 ? '\n...' : '');
-    body = `<div class="pw-done">${icon('check', 18)}<span>${t('atUx.prep.backup.done')} <span class="mono">${escapeHtml(vm.st.backup)}</span></span></div>
-      ${b ? fold(vm, 'backup', t('atUx.prep.backup.preview'), `<pre class="at-cmd mono pw-pre">${escapeHtml(shown)}</pre><div class="pw-btns">${btn('dl-backup', t('atUx.prep.backup.download'), 'ghost', { arg: b.name, icon: 'download' })}</div>`) : ''}`;
-  } else if (!connected) body = `<p class="pw-hint">${t('atUx.prep.backup.wait')}</p>`;
-  else
-    body = `<p class="pw-msg err" role="status">${t('atUx.prep.backup.failed')}</p><div class="pw-btns">${btn('backup', t('atUx.prep.backup.retry'), 'light', { disabled: vm.facts.armed })}</div>`;
-  const msg = vm.backupMsg && vm.backupMsg.kind !== 'ok' && !vm.backupBusy && !vm.st.backup ? `<p class="pw-msg ${vm.backupMsg.kind}">${escapeHtml(vm.backupMsg.text)}</p>` : '';
-  return `<div class="pw-panel"><div class="pw-cap mono"><span>${t('atUx.prep.backup.title')}</span></div>${body}${msg}</div>`;
-}
-
 export function checkRow(vm: ViewModel, c: Check, canFix: boolean): string {
   const base = `atFlow.prepare.c.${c.id}`;
   const applied = c.status === 'fix' && vm.st.fixed.includes(c.id);
@@ -304,84 +283,6 @@ export function eraseHtml(vm: ViewModel): string {
     ? `<div class="pw-erase"><p>${t(flashFull ? 'atFlow.basic.prepare.eraseLead' : 'atFlow.basic.prepare.eraseOpt', { pct: flash?.params?.['pct'] ?? '?' })}</p>${btn('erase', vm.eraseBusy ? t('atFlow.basic.prepare.erasing') : t('atFlow.basic.prepare.erase'), flashFull ? 'light' : 'ghost', { icon: 'trash', disabled: !canFix || vm.eraseBusy })}</div>`
     : '';
 }
-
-function testSettings(vm: ViewModel): string {
-  const chirp = vm.method === 'chirp';
-  const open = vm.checks.filter((c) => c.status === 'fix' && !vm.st.fixed.includes(c.id));
-  const nFix = open.reduce((n, c) => n + (c.fix?.length ?? 0), 0);
-  const canFix = vm.facts.connected && !vm.facts.armed;
-  const pre = chirp ? 'atFlow.chirp.prepare' : 'atFlow.basic.prepare';
-  const status = !vm.facts.connected ? t(`${pre}.noFc`) : nFix ? t(`${pre}.needs`, { n: open.length }) : t(`${pre}.ready`);
-  const list = vm.checks.filter((c) => c.status !== 'manual');
-  const ico = nFix ? 'sliders' : 'check';
-  return `<div class="pw-panel"><div class="pw-cap mono"><span>${t('atUx.prep.test.title')}</span></div>
-      <div class="pw-big"><div class="pw-big-ico">${icon(ico, 30)}</div><div class="pw-big-body">
-        <p class="pw-lead2">${status}</p>
-        <div class="pw-btns">${btn('fix-all', t(`${pre}.button`), nFix ? 'light' : 'ghost', { icon: 'arrowUp', disabled: !canFix || !nFix, big: !!nFix })}</div>
-        ${chirp ? `<p class="pw-hint">${t('atFlow.chirp.prepare.restoreNote')}</p>` : ''}${eraseHtml(vm)}
-      </div></div>
-      ${fold(vm, 'checks', t('atUx.prep.test.details', { n: list.length }), `<ul class="pw-checks">${list.map((c) => checkRow(vm, c, canFix)).join('')}</ul>`)}
-    </div>`;
-}
-
-export function prepareView(vm: ViewModel): string {
-  const alt = vm.facts.hasChirp !== false ? `<p class="pw-hint">${t('atUx.prep.methodNote')}: ${btn('method', t(vm.method === 'chirp' ? 'atUx.start.sticks' : 'atUx.start.chirpBack'), 'linkish', { arg: vm.method === 'chirp' ? 'sticks' : 'chirp' })}</p>` : '';
-  return `${h2(t('atUx.prep.title'), t('atUx.prep.lead'), vm.expert ? 'tips.autotune.prepare' : 'tips.autotune.bPrepare')}
-    ${backupLine(vm)}
-    ${testSettings(vm)}
-    ${vm.method === 'chirp' ? switchPanel(vm) : ''}
-    <div class="pw-panel pw-drone">${fold(vm, 'drone', t('atUx.prep.drone.summary'), `<p class="pw-hint">${t('atUx.prep.drone.hint')}</p>${droneForm(vm)}`, vm.method === 'sticks' && !vm.st.parts.frameIn)}</div>
-    ${alt}`;
-}
-
-/* ---------------- 2 fly ---------------- */
-
-function tickRow(id: keyof WizardState['ticks'], vm: ViewModel): string {
-  return `<li><label class="pw-tick"><input type="checkbox" data-tick="${id}" ${vm.st.ticks[id] ? 'checked' : ''}><span>${icon('check', 14)}</span></label><span>${t(k(`atUx.fly.check.${id}`))}</span></li>`;
-}
-
-export function flightView(vm: ViewModel): string {
-  const steps = vm.script;
-  const pos = coachAt(steps, vm.coach.elapsed, vm.coach.skipFlips);
-  const cur = steps[pos.index]!;
-  const chirp = vm.method === 'chirp';
-  const phases = phasesOf(steps);
-  const at = phaseIndexOf(phases, pos.index);
-  const started = vm.coach.elapsed > 0;
-  const lock = startBlock(vm.st.ticks, vm.method);
-  const ids = (chirp ? ['battery', 'space', 'switchOff', 'disarm'] : ['battery', 'space']) as Array<keyof WizardState['ticks']>;
-  const checklist = `<div class="pw-panel pw-safety"><div class="pw-cap mono"><span>${t('atUx.fly.check.title')}</span></div><ul class="pw-ticks">${ids.map((i) => tickRow(i, vm)).join('')}</ul></div>`;
-  const skip = vm.coach.skipFlips;
-  const plan = `<div class="pw-panel"><div class="pw-cap mono"><span>${t('atUx.fly.plan')}</span></div>
-      <ol class="pw-phases">${phases.map((p, i) => `<li class="${i === at ? 'on' : i < at ? 'past' : ''}${p.optional && skip ? ' skip' : ''}"${i === at ? ' aria-current="step"' : ''}><span>${t(k(`atUx.fly.phase.${p.id}`))}</span><span class="mono">${p.seconds ? `${p.seconds} s` : ''}</span></li>`).join('')}</ol>
-      <label class="pw-toggle"><input type="checkbox" data-opt="skipFlips" ${skip ? 'checked' : ''}>${t(chirp ? 'atFlow.chirp.flight.skipSecond' : 'atFlow.flight.skipFlips')}</label>
-      <label class="pw-toggle"><input type="checkbox" data-opt="beep" ${vm.st.beep ? 'checked' : ''}>${t('atFlow.flight.beep')}</label>
-    </div>`;
-  const watch = chirp && vm.chirp.mine[0] ? `<div class="ch-flightlive"><span>${t('atFlow.chirp.flight.watch', { aux: vm.chirp.mine[0].aux + 1 })}</span>${liveChip(vm)}</div>` : '';
-  const startLabel = vm.coach.running ? t('atFlow.flight.pause') : started ? t('atFlow.flight.resume') : t('atFlow.flight.start');
-  return `${h2(t('atUx.fly.title'), t(chirp ? 'atUx.fly.leadChirp' : 'atUx.fly.leadSticks'), vm.expert ? 'tips.autotune.flight' : 'tips.autotune.bFly')}
-    ${started && !lock ? '' : checklist}
-    <div class="pw-coach">
-      <div class="pw-move" aria-live="polite">
-        <div class="pw-move-n mono">${t('atUx.fly.stepOf', { n: at + 1, total: phases.length })}${cur.optional ? ` · ${t('atFlow.flight.optional')}` : ''}</div>
-        <h3>${t(k(`atFlow.flight.steps.${cur.id}.title`))}</h3>
-        <p>${t(k(`atFlow.flight.steps.${cur.id}.body`))}</p>
-        <div class="pw-count mono" data-count>${cur.seconds ? `${pos.left}<small>${t('atFlow.flight.sec')}</small>` : icon('check', 40)}</div>
-        <div class="pw-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pos.frac * 100)}"><i data-prog style="width:${Math.round(pos.frac * 100)}%"></i></div>
-        <div class="pw-btns nowrap">
-          ${btn('coach-toggle', startLabel, 'light', { icon: vm.coach.running ? 'stop' : 'play', disabled: (pos.done && !vm.coach.running) || (!started && !!lock) })}
-          ${btn('coach-next', t('atUx.fly.skip'), 'ghost', { disabled: pos.index >= steps.length - 1 })}
-          ${btn('coach-reset', t('atUx.fly.restart'), 'ghost')}
-        </div>
-        ${!started && lock ? `<p class="pw-hint">${t('atUx.fly.locked')}</p>` : ''}
-        ${pos.done ? `<p class="pw-msg ok">${t('atUx.fly.done')}</p><div class="pw-btns">${btn('goto', `${t('atUx.fly.toLog')} ${icon('arrowRight', 16)}`, 'light', { arg: 'import' })}</div>` : ''}
-        ${watch}
-      </div>
-      <div class="pw-side">${plan}</div>
-    </div>`;
-}
-
-/* ---------------- 3 load log ---------------- */
 
 export function qualityBlock(q: LogQuality): string {
   const kind = q.label === 'good' ? 'ok' : q.label === 'ok' ? 'warn' : 'hot';
@@ -414,7 +315,117 @@ export function dropBlock(vm: ViewModel, o: { lead?: boolean } = {}): string {
     </div>`;
 }
 
-const axisList = (a: string[]) => a.map((x) => x[0]!.toUpperCase() + x.slice(1)).join(', ');
+
+
+type RowState = 'done' | 'todo' | 'wait';
+
+/** One numbered row of the preparation list: state mark, title, body (no card inside the card). */
+const prepRow = (n: number, state: RowState, title: string, body: string, side = '') =>
+  `<li class="tu-row" data-state="${state}"><span class="tu-idx" aria-hidden="true">${state === 'done' ? icon('check', 14) : n}</span>
+    <div class="tu-row-b"><div class="tu-row-h"><h3>${title}</h3>${side}</div>${body}</div></li>`;
+
+/** Safety copy: made by the app when the drone is connected; one line with a preview. */
+function backupRow(vm: ViewModel, n: number): string {
+  const connected = vm.facts.connected;
+  let body: string;
+  let state: RowState = 'todo';
+  if (vm.backupBusy) body = `<p class="tu-line">${t('atUx.prep.backup.making')}</p>`;
+  else if (vm.st.backup) {
+    state = 'done';
+    const b = vm.backups.find((x) => x.name === vm.st.backup);
+    const lines = b ? b.text.split(/\r?\n/) : [];
+    const shown = lines.slice(0, 400).join('\n') + (lines.length > 400 ? '\n...' : '');
+    body = `<p class="tu-line">${t('atUx.prep.backup.done')} <span class="mono">${escapeHtml(vm.st.backup)}</span></p>
+      ${b ? fold(vm, 'backup', t('atUx.prep.backup.preview'), `<pre class="at-cmd mono pw-pre">${escapeHtml(shown)}</pre><div class="pw-btns">${btn('dl-backup', t('atUx.prep.backup.download'), 'ghost', { arg: b.name, icon: 'download' })}</div>`) : ''}`;
+  } else if (!connected) {
+    state = 'wait';
+    body = `<p class="tu-line dim">${t('atUx.prep.backup.wait')}</p>`;
+  } else body = `<p class="pw-msg err" role="status">${t('atUx.prep.backup.failed')}</p><div class="pw-btns">${btn('backup', t('atUx.prep.backup.retry'), 'light', { disabled: vm.facts.armed })}</div>`;
+  const msg = vm.backupMsg && vm.backupMsg.kind !== 'ok' && !vm.backupBusy && !vm.st.backup ? `<p class="pw-msg ${vm.backupMsg.kind}">${escapeHtml(vm.backupMsg.text)}</p>` : '';
+  return prepRow(n, state, t('atUx.prep.backup.title'), body + msg);
+}
+
+function testRow(vm: ViewModel, n: number): string {
+  const chirp = vm.method === 'chirp';
+  const open = vm.checks.filter((c) => c.status === 'fix' && !vm.st.fixed.includes(c.id));
+  const nFix = open.reduce((m, c) => m + (c.fix?.length ?? 0), 0);
+  const canFix = vm.facts.connected && !vm.facts.armed;
+  const pre = chirp ? 'atFlow.chirp.prepare' : 'atFlow.basic.prepare';
+  const list = vm.checks.filter((c) => c.status !== 'manual');
+  const state: RowState = !vm.facts.connected ? 'wait' : nFix ? 'todo' : 'done';
+  const side = vm.facts.connected ? `<span class="tu-tag" data-s="${nFix ? 'warn' : 'ok'}">${nFix ? t('atUx.prep.test.todo', { n: open.length }) : t('atUx.prep.test.ready')}</span>` : '';
+  const body = `<p class="tu-line${vm.facts.connected ? '' : ' dim'}">${!vm.facts.connected ? t(`${pre}.noFc`) : nFix ? t(`${pre}.needs`, { n: open.length }) : t(`${pre}.ready`)}</p>
+    ${nFix ? `<div class="pw-btns">${btn('fix-all', t(`${pre}.button`), 'light', { icon: 'arrowUp', disabled: !canFix })}</div>` : ''}
+    ${chirp ? `<p class="pw-hint">${t('atFlow.chirp.prepare.restoreNote')}</p>` : ''}${eraseHtml(vm)}
+    ${fold(vm, 'checks', t('atUx.prep.test.details', { n: list.length }), `<ul class="pw-checks">${list.map((c) => checkRow(vm, c, canFix)).join('')}</ul>`)}`;
+  return prepRow(n, state, t('atUx.prep.test.title'), body, side);
+}
+
+export function prepareView(vm: ViewModel): string {
+  const chirp = vm.method === 'chirp';
+  const alt = vm.facts.hasChirp !== false ? `<p class="pw-hint">${t('atUx.prep.methodNote')}: ${btn('method', t(chirp ? 'atUx.start.sticks' : 'atUx.start.chirpBack'), 'linkish', { arg: chirp ? 'sticks' : 'chirp' })}</p>` : '';
+  const sw = chirp ? switchPanel(vm) : null;
+  const rows = [backupRow(vm, 1), testRow(vm, 2), sw ? prepRow(3, sw.done ? 'done' : vm.facts.connected ? 'todo' : 'wait', t('atUx.prep.sw.title'), sw.body, sw.side) : ''].join('');
+  const allSet = !!vm.st.backup && !vm.gate.needSwitch && !vm.checks.some((c) => c.status === 'fix' && !vm.st.fixed.includes(c.id)) && vm.facts.connected;
+  return `${h2(t('atUx.prep.title'), t('atUx.prep.lead'), vm.expert ? 'tips.autotune.prepare' : 'tips.autotune.bPrepare')}
+    <ol class="tu-rows">${rows}</ol>
+    ${allSet ? `<p class="tu-allset" role="status">${icon('check', 16)}<span>${t('atUx.prep.allSet')}</span></p>` : ''}
+    <div class="tu-drone">${fold(vm, 'drone', t('atUx.prep.drone.summary'), `<p class="pw-hint">${t('atUx.prep.drone.hint')}</p>${droneForm(vm)}`, vm.method === 'sticks' && !vm.st.parts.frameIn)}</div>
+    ${alt}`;
+}
+
+/* ---------------- 2 flight card ---------------- */
+
+const AXIS_LABEL: Record<string, string> = { roll: 'Roll', pitch: 'Pitch', yaw: 'Yaw' };
+const partLabel = (p: FlightPart) => t(k(`atUx.load.part.${p}`));
+
+function blockBody(id: BlockId): string {
+  const b = `atUx.fly.block.${id}`;
+  if (id === 'throttle')
+    return `<ul class="tu-moves"><li>${t('atUx.fly.block.throttle.punch')}</li><li>${t('atUx.fly.block.throttle.chop')}</li></ul><p class="tu-why">${t('atUx.fly.block.throttle.why')}</p>`;
+  if (id === 'chirp')
+    return `<p>${t('atUx.fly.block.chirp.body')}</p>
+      <p class="tu-sub">${t('atUx.fly.block.chirp.order')}</p>
+      <ol class="tu-axes">${CHIRP_ORDER.map((a, i) => `<li><span class="mono">${i + 1}</span>${AXIS_LABEL[a]}</li>`).join('')}</ol>
+      <p class="tu-why">${t('atUx.fly.block.chirp.reset')}</p>`;
+  return `<p>${t(k(`${b}.body`))}</p>`;
+}
+
+function tickRow(id: keyof WizardState['ticks'], vm: ViewModel): string {
+  return `<li><label class="tu-tick"><input type="checkbox" data-tick="${id}" ${vm.st.ticks[id] ? 'checked' : ''}><span class="tu-box" aria-hidden="true">${icon('check', 13)}</span><span>${t(k(`atUx.fly.check.${id}`))}</span></label></li>`;
+}
+
+export function flightView(vm: ViewModel): string {
+  const chirp = vm.method === 'chirp';
+  const blocks = CARD[vm.method];
+  const ids = (chirp ? ['battery', 'space', 'switchOff', 'disarm'] : ['battery', 'space']) as Array<keyof WizardState['ticks']>;
+  const done = ids.filter((i) => vm.st.ticks[i]).length;
+  const ready = done === ids.length;
+  const missing = vm.run?.res.segments?.missing ?? [];
+  const redo = missing.length ? redoPlan(missing) : null;
+  const redoHtml = redo
+    ? `<p class="pw-msg info">${t('atUx.fly.redo', { parts: redo.parts.map(partLabel).join(', ') })}${redo.yawOnly && chirp ? ` ${t('atUx.fly.redoAxis')}` : ''}</p>`
+    : '';
+  const card = `<ol class="tu-card">${blocks
+    .map((id, i) => {
+      const meta = id === 'land' ? '' : `<span class="tu-meta mono">${t(k(`atUx.fly.block.${id}.meta`))}</span>`;
+      return `<li class="tu-block" data-block="${id}"><span class="tu-letter mono" aria-hidden="true">${'ABCD'[i]}</span><div class="tu-block-b"><div class="tu-block-h"><h3>${t(k(`atUx.fly.block.${id}.title`))}</h3>${meta}</div>${blockBody(id)}</div></li>`;
+    })
+    .join('')}</ol>`;
+  const watch = chirp && vm.chirp.mine[0] && vm.facts.connected ? `<div class="tu-watch"><span>${t('atUx.fly.watch', { aux: vm.chirp.mine[0].aux + 1 })}</span>${liveChip(vm)}<span class="tu-watch-warn">${t('atUx.fly.switchOn')}</span></div>` : '';
+  const pre = `<aside class="tu-pre" aria-labelledby="tu-pre-h">
+      <h3 id="tu-pre-h">${t('atUx.fly.check.title')}</h3>
+      <ul class="tu-ticks">${ids.map((i) => tickRow(i, vm)).join('')}</ul>
+      <p class="tu-ready" data-ready="${ready ? 1 : 0}" role="status">${ready ? `${icon('check', 15)}<span>${t('atUx.fly.check.ready')}</span>` : `<span>${t('atUx.fly.check.todo', { n: done, total: ids.length })}</span>`}</p>
+      ${watch}
+      <div class="tu-pre-btns">${btn('goto', `${t('atUx.fly.toLog')} ${icon('arrowRight', 16)}`, ready ? 'light' : 'ghost', { arg: 'import' })}${btn('print', t('atUx.fly.print'), 'linkish')}</div>
+    </aside>`;
+  return `${h2(t('atUx.fly.title'), `${t('atUx.fly.lead')} <span class="tu-total">${t('atUx.fly.total', { min: flyMinutes(vm.method) })}</span>`, vm.expert ? 'tips.autotune.flight' : 'tips.autotune.bFly')}
+    ${redoHtml}
+    <div class="tu-fly">${card}${pre}</div>`;
+}
+
+/* ---------------- 3 load log ---------------- */
 
 export function importView(vm: ViewModel): string {
   const title = h2(t('atUx.load.title'), undefined, vm.expert ? 'tips.autotune.drop' : 'tips.autotune.bLoad');
@@ -423,16 +434,37 @@ export function importView(vm: ViewModel): string {
   const r = vm.run.res;
   const a = r.analysis;
   const dur = `${Math.floor(a.duration / 60)}:${String(Math.round(a.duration % 60)).padStart(2, '0')} ${t('at.unit.min')}`;
-  const file = `<div class="pw-file"><span class="at-sq"></span><span class="mono">${escapeHtml(t('atFlow.import.summary', { name: vm.run.name, dur, khz: fmtNum(a.fs / 1000, 1) }))}</span>
-      <span class="pw-btns">${btn('pick', t('atUx.load.another'), 'ghost', { icon: 'download' })}</span></div>`;
+  const file = `<div class="tu-file"><span class="mono">${escapeHtml(t('atFlow.import.summary', { name: vm.run.name, dur, khz: fmtNum(a.fs / 1000, 1) }))}</span>${btn('pick', t('atUx.load.another'), 'linkish')}</div>`;
+  const seg = r.segments;
+  const chirp = vm.method === 'chirp' || vm.chirpLog;
+  const parts: FlightPart[] = chirp ? ['punches', 'chops', 'roll', 'pitch', 'yaw'] : ['punches', 'chops'];
+  const total = Math.max(1, seg.duration);
+  const pct = (v: number) => `${Math.max(0, Math.min(100, (v / total) * 100)).toFixed(2)}%`;
+  const tl = `<div class="tu-tl" role="img" aria-label="${escapeHtml(t('atUx.load.timeline'))}">${seg.timeline.map((x) => `<span class="tu-seg" data-k="${x.kind}" style="left:${pct(x.t0)};width:${pct(Math.max(0.3, x.t1 - x.t0))}"></span>`).join('')}</div>`;
+  const value = (p: FlightPart): { ok: boolean; text: string } => {
+    if (p === 'punches') return { ok: seg.punches.length > 0 && !seg.missing.includes(p), text: seg.punches.length ? t('atUx.load.count', { n: seg.punches.length }) : t('atUx.load.none') };
+    if (p === 'chops') return { ok: seg.chops.length > 0 && !seg.missing.includes(p), text: seg.chops.length ? t('atUx.load.count', { n: seg.chops.length }) : t('atUx.load.none') };
+    const i = CHIRP_ORDER.indexOf(p);
+    const runs = seg.chirp.filter((c) => c.axis === i);
+    const full = runs.find((c) => c.complete);
+    if (full) return { ok: true, text: t('atUx.load.sweep', { s: Math.round(full.seconds) }) };
+    return { ok: false, text: runs.length ? t('atUx.load.short') : t('atUx.load.none') };
+  };
+  const list = `<ul class="tu-found">${parts
+    .map((p) => {
+      const v = value(p);
+      return `<li data-ok="${v.ok ? 1 : 0}"><span class="tu-key" data-k="${p === 'punches' ? 'punch' : p === 'chops' ? 'chop' : p}" aria-hidden="true"></span><span>${partLabel(p)}</span><span class="tu-val mono">${v.ok ? icon('check', 13) : ''}${v.text}</span></li>`;
+    })
+    .join('')}</ul>`;
+  const miss = parts.filter((p) => !value(p).ok);
   let msg: string;
-  if (vm.chirpLog) {
-    const { have, missing } = axesCovered(r);
-    msg = missing.length ? `<p class="pw-msg warn">${t('atUx.load.someAxes', { have: axisList(have) || '-', missing: axisList(missing) })}</p><p class="pw-hint">${t('atUx.load.missingHint')}</p>` : `<p class="pw-msg ok">${t('atUx.load.allAxes')}</p>`;
-  } else if (vm.method === 'chirp' && !r.chirp) msg = `<p class="pw-msg warn">${t('atUx.load.noChirp')}</p>`;
-  else if (!vm.expert) msg = `<p class="pw-msg ${r.quality.label === 'good' ? 'ok' : r.quality.label === 'ok' ? 'warn' : 'err'}">${t(k(`atFlow.basic.import.q.${r.quality.label}`))}</p>`;
-  else msg = '';
+  if (chirp && !r.chirp) msg = `<p class="pw-msg warn">${t('atUx.load.noChirp')}</p>`;
+  else if (!miss.length) msg = `<p class="pw-msg ok">${t('atUx.load.allFound')}</p>`;
+  else
+    msg = `<ul class="tu-miss">${miss.map((p) => `<li>${p === 'punches' || p === 'chops' ? t(k(`atUx.load.missing.${p}`)) : t('atUx.load.missing.axis', { axis: AXIS_LABEL[p]! })}</li>`).join('')}</ul><p class="pw-hint">${t('atUx.load.partial')}</p>`;
   const more = vm.expert && !vm.chirpLog ? qualityBlock(r.quality) : '';
-  return `${title}${file}${msg}${more}
-    <div class="pw-btns">${btn('goto', `${t('atUx.load.see')} ${icon('arrowRight', 16)}`, 'light', { arg: 'propose', big: true })}${btn('fly-again', t('atUx.load.flyAgain'), 'ghost', { icon: 'play' })}</div>`;
+  return `${title}${file}
+    <section class="tu-found-wrap" aria-labelledby="tu-found-h"><h3 id="tu-found-h" class="tu-h3">${t('atUx.load.found')}</h3>${tl}${list}</section>
+    ${msg}${more}
+    <div class="tu-actions">${btn('goto', `${t('atUx.load.see')} ${icon('arrowRight', 16)}`, 'light', { arg: 'propose', big: true })}${btn('fly-again', t('atUx.load.flyAgain'), 'ghost')}</div>`;
 }

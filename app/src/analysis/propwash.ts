@@ -3,7 +3,7 @@
  * (gyro - setpoint) in the 400 ms after throttle-down events, against a clean baseline (steady mid throttle, steady
  * sticks). Ratio >= 5x = severe, 2-5x = moderate; needs >= 3 events.
  */
-import { BAD_GYRO_SAT, filter, highpass, lowpass, median, smoothCentered } from './signals';
+import { BAD_CHIRP, BAD_GYRO_SAT, filter, highpass, lowpass, median, smoothCentered } from './signals';
 import type { LogData } from './types';
 
 export type PropwashLevel = 'none' | 'moderate' | 'severe' | 'insufficient' | 'noThrottle';
@@ -72,7 +72,7 @@ export function detectPropwash(log: LogData, thr: Float32Array | null, mask: Uin
         }
         if (spHi - spLo > 150) slam = true;
       }
-      if (!(bad & BAD_GYRO_SAT) && !slam) events.push(at);
+      if (!(bad & (BAD_GYRO_SAT | BAD_CHIRP)) && !slam) events.push(at);
       i = at + Math.round(500 * ms);
     }
   }

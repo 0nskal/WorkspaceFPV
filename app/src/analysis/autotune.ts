@@ -13,7 +13,9 @@
  */
 import { advice, type Advice } from './advice';
 import { analyze } from './analyze';
-import { analyzeChirp, hasChirpDebug, type ChirpResult } from './chirp';
+import { analyzeChirp, findChirpRuns, chirpConfig, hasChirpDebug, type ChirpResult } from './chirp';
+import { chirpSaturation, recommendFromChirp, type ChirpRecommendation } from './chirp-recommend';
+import { chirpCurrent, flightSegments, maskChirp, type FlightSegments } from './tune-flight';
 import { filterDelay, recommendFilters, dtermNoiseDb, DTERM_NOISY_DB, type FilterDelay, type FilterRecommendation } from './filters';
 import { analyzeNoise, type NoiseAnalysis } from './noise';
 import { recommendPids, type PidRecommendation } from './pidrec';
@@ -91,6 +93,10 @@ export interface AutotuneResult {
   chirp: ChirpResult | null;
   /** Index of the session the CHIRP analysis comes from. */
   chirpSession: number | null;
+  /** PID proposal from the CHIRP sweeps (P and I per axis; D and filters untouched), or null without chirp data. */
+  chirpRec: ChirpRecommendation | null;
+  /** Parts of the tuning flight found in the analysed session (punches, chops, sweeps per axis). */
+  segments: FlightSegments;
   /** Wall time of the run [ms]. */
   ms: number;
 }
@@ -161,7 +167,10 @@ export function autotune(input: LogData | LogData[], opts: AutotuneOptions = {},
   const quality = scoreQuality(analysis);
   prog(0.2);
   const thr = throttlePct(log);
-  const mask = badMask(log, thr);
+  // the sweeps are commanded motion up to hundreds of Hz: keep them out of the noise and propwash analysis
+  const ownRuns = hasChirpDebug(log) ? findChirpRuns(log, chirpConfig(settings?.raw)) : [];
+  const mask = maskChirp(badMask(log, thr), ownRuns, log.fs);
+  const segments = flightSegments(log, thr);
   const steps = stepsOf(log, thr, mask);
   prog(0.45);
   const noise = analyzeNoise(log, thr, mask, frame);
@@ -190,7 +199,9 @@ export function autotune(input: LogData | LogData[], opts: AutotuneOptions = {},
     series = compareSeries(items, { ...(opts.hotMotors ? { hotMotors: true } : {}), dtermNoisy: dDb !== null && dDb > DTERM_NOISY_DB });
   }
   const chirpSession = sessions[idx]!.chirp ? idx : (sessions.find((s) => s.chirp)?.index ?? null);
-  const chirp = chirpSession === null ? null : analyzeChirp(logs[chirpSession]!);
+  const chirpLog = chirpSession === null ? null : logs[chirpSession]!;
+  const chirp = chirpLog ? analyzeChirp(chirpLog) : null;
+  const chirpRec = chirp && chirpLog ? recommendFromChirp(chirp, chirpCurrent(chirpLog.settings, chirpSaturation(chirpLog, chirp.runs))) : null;
   prog(1);
   return {
     version: AUTOTUNE_VERSION,
@@ -212,6 +223,8 @@ export function autotune(input: LogData | LogData[], opts: AutotuneOptions = {},
     nextStep: series ? nextProcedureStep(series.param) : null,
     chirp,
     chirpSession: chirp ? chirpSession : null,
+    chirpRec,
+    segments,
     ms: Date.now() - t0,
   };
 }
